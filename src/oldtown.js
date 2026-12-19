@@ -1,0 +1,718 @@
+import * as T from 'three'
+import { Batch, paint } from './geometry.js'
+import { route, point, stair, wood, plaza, gapAt, bridge, tunnel, finishLine, gates } from './descent.js'
+import port from './art/port.webp'
+import houses from './art/houses.webp'
+import stone from './art/stone.webp'
+import people from './art/supporters.webp'
+import tree from './art/tree.webp'
+
+const dark = 0x29282b,
+  iron = 0x53595c,
+  ivory = 0xeee6cf,
+  flame = 0xff5115
+const smooth = (a, b) => [a, b, b, a]
+const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t)
+const lift = ([x, y, z], h) => [x, y + h, z]
+const edge = (s, k, d = 0, h = 0) => point(s, k * (route(s).w + d), h)
+const viewSide = (s, k) =>
+  s < 16 ||
+  (k === 1 && s < 40) ||
+  (k === -1 && s >= 144 && s < 164) ||
+  (k === 1 && s >= 286 && s < 310) ||
+  bridge(s) ||
+  (k === 1 &&
+    ((s >= 458 && s < 516) ||
+      (s >= 606 && s < 648) ||
+      (s >= 916 && s < 964) ||
+      (s >= 1410 && s < 1448) ||
+      (s >= 1780 && s < 1848) ||
+      s >= 2284)) ||
+  (k === -1 &&
+    ((s >= 680 && s < 728) ||
+      (s >= 840 && s < 876) ||
+      (s >= 1048 && s < 1076) ||
+      (s >= 1328 && s < 1396) ||
+      (s >= 1512 && s < 1608) ||
+      (s >= 1972 && s < 2020) ||
+      (s >= 2164 && s < 2220) ||
+      s >= 2356))
+// Alternate enclosed drops with views over the city. Build the stairwell
+// in metre-long panels on the same curve as the tyre contact surface.
+const openView = (s, k) =>
+  viewSide(s, k) &&
+  !(
+    (s >= 16 && s < 32) ||
+    (s >= 148 && s < 162) ||
+    (s >= 296 && s < 314) ||
+    (s >= 486 && s < 508) ||
+    (s >= 612 && s < 628) ||
+    (s >= 850 && s < 872) ||
+    (s >= 1056 && s < 1072) ||
+    (s >= 1372 && s < 1396) ||
+    (s >= 1880 && s < 1904) ||
+    (s >= 2184 && s < 2212) ||
+    (s >= 2288 && s < 2305)
+  )
+const wall = (s, k) =>
+  !openView(s, k) &&
+  !plaza(s) &&
+  ((route(s).w < 0.86 &&
+    (stair(s) ||
+      (s >= 48 && s < 68) ||
+      (s >= 166 && s < 200) ||
+      (s >= 322 && s < 360) ||
+      (s >= 1190 && s < 1278))) ||
+    (s >= 40 && s < 62 && k === 1) ||
+    (s >= 144 && s < 186 && k === 1) ||
+    (s >= 164 && s < 182) ||
+    (s >= 278 && s < 300 && k === -1) ||
+    (s >= 310 && s < 348 && k === 1) ||
+    (s >= 352 && s < 374 && k === -1) ||
+    (s >= 480 && s < 516 && k === -1) ||
+    (s >= 708 && s < 752 && k === 1) ||
+    (s >= 836 && s < 872 && k === 1) ||
+    (s >= 1000 && s < 1068 && k === 1) ||
+    (s >= 1196 && s < 1224) ||
+    (s >= 1348 && s < 1406 && k === 1) ||
+    (s >= 1692 && s < 1744) ||
+    (s >= 1876 && s < 1908 && k === 1) ||
+    (s >= 1970 && s < 2010 && k === 1) ||
+    (s >= 2156 && s < 2192 && k === 1))
+const palette = [0xf04d22, 0xffbf2d, 0xf4ebe1, 0x188397, 0x1373b9]
+const portal = (s) => [78, 186, 322, 496, 734, 756, 1080, 1188, 1364, 1704, 1882, 1912, 2172].includes(s)
+
+// A shared atlas for the course's temporary signage.
+function signs() {
+  return paint(1024, 1024, (ctx, w) => {
+    const strip = (y, bg, fg, word, size) => {
+      ctx.fillStyle = bg
+      ctx.fillRect(0, y, w, 256)
+      ctx.textAlign = 'center'
+      ctx.fillStyle = fg
+      ctx.font = 'italic 900 ' + size + 'px Barlow, sans-serif'
+      ctx.fillText(word, 512, y + 128 + size * 0.35)
+    }
+    strip(0, '#1c2529', '#fff8e9', 'URBAN DESCENT', 105)
+    strip(512, '#fff7e6', '#20282c', 'PORTO    /    DH', 116)
+    strip(768, '#141a1c', '#fff7e6', 'FINISH', 177)
+    for (let j = 0; j < 4; j++)
+      for (let i = 0; i < 4; i++)
+        if ((i + j) % 2 === 0) for (const x of [32, 832]) ctx.fillRect(x + j * 40, 816 + i * 40, 40, 40)
+  })
+}
+
+function pavement(b, s, t, step) {
+  const board = wood(s)
+  const material = board ? b.pine : b.cobble
+  const w = route(s).w,
+    v = route(t).w
+  const a = route(s),
+    end = route(t)
+  const bands = [-1, -0.89, -0.74, 0.74, 0.89, 1]
+  const tint = board
+    ? [0xaaa091, 0xcbc3bc, 0xfffffb, 0xfffffb, 0xc9c3ba, 0xada599]
+    : [0x908d8b, 0xc2beb8, 0xeae7df, 0xeae7df, 0xc2beb8, 0x908d8b]
+  const scale = board ? 2.35 : 2.74
+  const cut = step ? a.y - end.y : 0
+  for (let i = 0; i < bands.length - 1; i++) {
+    const l = bands[i],
+      r = bands[i + 1]
+    const c = point(t, r * v, cut),
+      d = point(t, l * v, cut)
+    material.quad(
+      point(s, l * w),
+      point(s, r * w),
+      c,
+      d,
+      smooth(tint[i], tint[i + 1]),
+      (l + 1) * 0.5 * 1.3,
+      s / scale,
+      (r + 1) * 0.5 * 1.3,
+      t / scale,
+    )
+    if (step) b.stone.quad(point(t, l * v), point(t, r * v), c, d, 0x969288, l, 0, r, 0.09)
+  }
+  if (step) {
+    const a = point(t, -v, cut + 0.004),
+      d = point(t, v, cut + 0.004)
+    b.light.quad(point(t - 0.04, -v, cut - 0.011), point(t - 0.04, v, cut - 0.011), d, a, 0xd1c5b0)
+  }
+  if (board) {
+    for (const k of [-1, 1]) {
+      b.light.quad(
+        edge(s, k, -0.09, 0.012),
+        edge(s, k, -0.015, 0.012),
+        edge(t, k, -0.015, 0.012),
+        edge(t, k, -0.09, 0.012),
+        flame,
+      )
+    }
+    if (s % 2 === 0 && s > 0 && !bridge(s)) {
+      for (const k of [-1, 1]) {
+        b.light.quad(
+          point(s, k * 0.51, 0.021),
+          point(s + 0.32, 0, 0.021),
+          point(s + 0.48, 0, 0.021),
+          point(s + 0.16, k * 0.51, 0.021),
+          0xf8eed1,
+        )
+      }
+    }
+    for (const k of [-1, 1])
+      b.pine.quad(
+        edge(s, k, 0, -0.3),
+        edge(t, k, 0, -0.3),
+        edge(t, k),
+        edge(s, k),
+        0xb5a090,
+        s / 3,
+        0,
+        t / 3,
+        0.21,
+      )
+  }
+}
+function railing(b, s, k) {
+  const a = edge(s, k),
+    d = edge(s + 1, k)
+  const high = s < 16 ? 1.04 : 0.91
+  const type = s < 16 || plaza(s) || bridge(s)
+  const h = type ? 0.95 : 0.68
+  const low = type ? -0.13 : -2.2
+  if (!type) {
+    b.stone.quad(lift(a, low), lift(d, low), lift(d, h), lift(a, h), 0xd4d2cb, s / 3.2, 0, (s + 1) / 3.2, 1)
+    b.solid.quad(lift(a, h), lift(d, h), edge(s + 1, k, 0.35, h), edge(s, k, 0.35, h), ivory)
+  }
+  b.solid.rod(lift(a, high), lift(d, high), 0.035, iron)
+  b.solid.rod(lift(a, low), lift(a, high), 0.029, iron)
+  if (type) {
+    for (let j = 1; j < 7; j++) {
+      const p = mix(a, d, j / 7)
+      b.solid.rod(p, lift(p, high), 0.009, iron)
+    }
+    if (bridge(s)) return
+    const outside = -k
+    const u = ((s % 4) + 4) % 4
+    const banner = s < 16 || s % 8 < 4 ? 0.75 : 0.25
+    const p = edge(s, k, -0.042, 0.12),
+      q = edge(s + 1, k, -0.042, 0.12)
+    const left = outside === 1 ? u / 4 : 1 - u / 4
+    b.print.quad(
+      p,
+      q,
+      lift(q, 0.73),
+      lift(p, 0.73),
+      0xffffff,
+      left,
+      banner + 0.004,
+      left + outside * 0.25,
+      banner + 0.246,
+    )
+  } else {
+    b.solid.rod(lift(a, 0.8), lift(d, 0.8), 0.017, iron)
+  }
+}
+function retaining(b, s, k) {
+  const h = k === 1 ? 2.84 : 2.16
+  const a = edge(s, k),
+    d = edge(s + 1, k)
+  const plaster =
+    (k === 1 && s >= 16 && s < 40) ||
+    (k === -1 && s >= 144 && s < 164) ||
+    (k === 1 && s > 1180 && s < 1244) ||
+    (s >= 40 && s < 62) ||
+    (s >= 164 && s < 182) ||
+    (s >= 352 && s < 374) ||
+    (s >= 836 && s < 1068) ||
+    (s >= 1876 && s < 1908)
+  const mat = plaster ? b.plaster : b.stone
+  const white = 0xfff9ed
+  mat.quad(
+    lift(a, -0.2),
+    lift(d, -0.2),
+    lift(d, h),
+    lift(a, h),
+    [0x86817c, 0x86817c, white, white],
+    s / 3,
+    0,
+    (s + 1) / 3,
+    1,
+  )
+  b.solid.quad(lift(a, h), lift(d, h), edge(s + 1, k, 0.3, h), edge(s, k, 0.3, h), ivory)
+  b.solid.quad(
+    edge(s, k, -0.035, h - 0.12),
+    edge(s + 1, k, -0.035, h - 0.12),
+    edge(s + 1, k, -0.035, h),
+    edge(s, k, -0.035, h),
+    0xa49781,
+  )
+  if (plaster)
+    b.stone.quad(
+      lift(a, -0.075),
+      lift(d, -0.075),
+      edge(s + 1, k, -0.022, 0.32),
+      edge(s, k, -0.022, 0.32),
+      0xbfbab5,
+      s / 2,
+      0,
+      (s + 1) / 2,
+      0.24,
+    )
+}
+function house(b, s, t, k, offset, height, index, random) {
+  // Keep the facades vertical while their foundations step down with the hill.
+  const base = route(t).y - 0.29
+  const a = edge(s, k, offset),
+    d = edge(t, k, offset)
+  const pos = (u, h, dx = 0) => {
+    const p = mix(a, d, u),
+      angle = route(s + (t - s) * u).a
+    return [p[0] + k * dx * Math.cos(angle), base + h, p[2] + k * dx * Math.sin(angle)]
+  }
+  const tone = [0xfff7ec, 0xeeeef1, 0xe5d5c1, 0xe8ece9][Math.floor(random() * 4)]
+  const left = 0.002 + index * 0.25
+  b.house.quad(pos(0, 0), pos(1, 0), pos(1, height), pos(0, height), tone, left, 0.002, left + 0.246, 0.998)
+  for (const u of [0, 1]) {
+    // Keep neighbouring buildings from leaving gaps on the outside of curves.
+    const start = pos(u, 0),
+      end = pos(u, 0, 5)
+    b.plaster.quad(
+      start,
+      end,
+      lift(end, height),
+      lift(start, height),
+      index === 2 ? 0xf3b5a2 : 0xeee8d1,
+      0,
+      0,
+      1.4,
+      3,
+    )
+  }
+  const ledge = (h, depth, thickness, c) => {
+    b.solid.quad(pos(0, h, -depth), pos(1, h, -depth), pos(1, h, 0), pos(0, h, 0), c)
+    b.solid.quad(
+      pos(0, h, -depth),
+      pos(1, h, -depth),
+      pos(1, h + thickness, -depth),
+      pos(0, h + thickness, -depth),
+      c,
+    )
+  }
+  ledge(height - 0.15, 0.32, 0.16, 0xc8b9a1)
+  ledge(height * 0.31, 0.115, 0.095, ivory)
+  b.solid.rod(pos(0.032, 0, -0.06), pos(0.032, height, -0.06), 0.04, 0x61584a)
+  if (offset < 1 && s % 3 !== 1) {
+    const mount = 3.26 + (a[1] - d[1]) * 0.77
+    const lamp = pos(0.23, mount, -0.46)
+    b.solid.rod(lamp, pos(0.23, mount), 0.028, iron)
+    b.solid.rod(lamp, lift(lamp, -0.32), 0.105, ivory, 0.073)
+    b.solid.rod(lamp, lift(lamp, 0.116), 0.174, dark, 0.048)
+    b.solid.rod(lift(lamp, -0.32), lift(lamp, -0.39), 0.108, dark, 0.029)
+  }
+  if (index === 1 || index === 3) {
+    const h = height * 0.52
+    ledge(h, 0.4, 0.075, 0xc5b9a4)
+    b.solid.rod(pos(0, h + 0.76, -0.4), pos(1, h + 0.76, -0.4), 0.027, dark)
+    for (let i = 0; i <= 22; i++) b.solid.rod(pos(i / 22, h, -0.4), pos(i / 22, h + 0.76, -0.4), 0.014, dark)
+  }
+  const ridge = height + 1.43
+  for (const [from, to] of [
+    [-0.24, 2.6],
+    [5.45, 2.6],
+  ]) {
+    b.pine.quad(
+      pos(0, height, from),
+      pos(1, height, from),
+      pos(1, ridge, to),
+      pos(0, ridge, to),
+      0xc46143,
+      0,
+      0,
+      2,
+      1.5,
+    )
+  }
+  for (const u of [0, 1])
+    b.solid.quad(pos(u, height, 0), pos(u, height, 5.32), pos(u, ridge, 2.6), pos(u, ridge, 2.6), 0xdcae80)
+  const chimney = pos(0.7, ridge, 2.98)
+  b.solid.box(...chimney, 0.57, 1.64, 0.57, ivory)
+  b.solid.box(...lift(chimney, 0.81), 0.71, 0.14, 0.71, 0xa64a29)
+}
+function festival(b, s) {
+  const left = edge(s, -1, 0.55, 4.13),
+    right = edge(s + 0.5, 1, 0.55, 4.24)
+  const rope = (f) => lift(mix(left, right, f), -0.8 * Math.sin(f * Math.PI))
+  for (let j = 0; j < 16; j++) {
+    const a = rope(j / 16),
+      d = rope((j + 1) / 16)
+    b.solid.rod(a, d, 0.008, dark)
+    const tip = lift(mix(a, d, 0.48), -0.36)
+    tip[2] -= 0.09 * Math.sin(j + 1)
+    b.solid.quad(mix(a, d, 0.06), mix(a, d, 0.94), tip, tip, palette[(s + j) % 5])
+  }
+}
+function arch(b, s) {
+  const w = route(s).w
+  const onArc = (t, d) => point(s + d, Math.cos(t) * w, 2.18 + 1.32 * Math.sin(t))
+  for (let j = 0; j < 20; j++) {
+    const a = (Math.PI * j) / 20,
+      c = (Math.PI * (j + 1)) / 20
+    const x = onArc(a, 0),
+      y = onArc(c, 0)
+    const roof = route(s).y + 7.65
+    b.stone.quad(
+      x,
+      y,
+      [y[0], roof, y[2]],
+      [x[0], roof, x[2]],
+      ivory,
+      j * 0.096,
+      x[1] / 2.5,
+      (j + 1) * 0.096,
+      roof / 2.5,
+    )
+    b.stone.quad(x, y, onArc(c, 2.25), onArc(a, 2.25), 0xbeb7a9, j * 0.1, 0, j * 0.1 + 0.1, 1)
+    b.solid.quad(lift(x, 0.18), lift(y, 0.18), y, x, 0xcdc1ae)
+  }
+}
+function roadside(b, s, k) {
+  // Extend the cobbles under the stepped foundations. The elevated start
+  // ramp has a separate terrace underneath, visible through its railings.
+  const rise = s < 16 ? -2.15 : -0.046
+  const outer = s < 16 ? 9 : openView(s, k) ? 0.3 : 3.1
+  b.cobble.quad(
+    edge(s, k, -0.16, rise),
+    edge(s, k, outer, rise),
+    edge(s + 1, k, outer, rise),
+    edge(s + 1, k, -0.16, rise),
+    0xa8a29b,
+    0,
+    s / 3,
+    outer / 3,
+    (s + 1) / 3,
+  )
+  if (s < 16) {
+    b.stone.quad(
+      edge(s, k, 0, rise),
+      edge(s + 1, k, 0, rise),
+      edge(s + 1, k, 0, -0.28),
+      edge(s, k, 0, -0.28),
+      0xaca7a1,
+      s / 3,
+      0,
+      (s + 1) / 3,
+      0.68,
+    )
+    for (const offset of [0, 1.3]) b.solid.rod(edge(s, k, offset, rise), edge(s, k, 0, -0.26), 0.092, dark)
+  }
+}
+function spectators(b, s, k, random) {
+  const offset = 0.95 + random() * 0.55
+  const width = 1.9 + random() * 1.1
+  const a = edge(s, k, offset),
+    d = edge(s + width, k, offset + 0.16)
+  const u = random() * 0.5,
+    v = u + width * 0.159
+  const reverse = random() < 0.5
+  const h = 1.88 + random() * 0.24
+  const tone = random() < 0.5 ? 0xe8ded2 : 0xd4d4de
+  b.people.quad(a, d, lift(d, h), lift(a, h), tone, reverse ? v : u, 0, reverse ? u : v, 1)
+  if ((s + 3 * k) % 12 !== 0) return
+  const post = edge(s, k, 0.37)
+  const top = lift(post, 4.37)
+  const tip = edge(s, k, 1.16, 4.37)
+  b.solid.rod(post, top, 0.035, dark)
+  b.solid.rod(top, tip, 0.023, dark)
+  const [a1, a2] = k < 0 ? [top, tip] : [tip, top]
+  b.print.quad(lift(a1, -3.1), a1, a2, lift(a2, -3.1), 0xffffff, 0, 0.254, 1, 0.496)
+}
+function steelwork(b, s) {
+  const primary = s < 1000 ? 0x873d29 : s < 2100 ? 0x274455 : 0x69442e
+  const h = 5.3
+  for (const k of [-1, 1]) {
+    const beam = (d, y) => edge(s + d, k, 0.22, y)
+    b.solid.rod(beam(0, 0), beam(0, h), 0.145, primary)
+    b.solid.rod(beam(0, 0), beam(0, 1.27), 0.16, dark)
+    b.solid.rod(beam(0, 1.27), beam(0, 1.58), 0.16, 0xea7731)
+    if (bridge(s + 4)) {
+      b.solid.rod(beam(0, h), beam(4, h), 0.137, primary)
+      b.solid.rod(beam(0, s % 8 ? h : 0), beam(4, s % 8 ? 0 : h), 0.088, primary)
+      b.solid.rod(beam(0, 0.31), beam(4, 0.31), 0.065, primary)
+    }
+    b.solid.rod(beam(0, h - 1.38), point(s, k * 1.34, h), 0.1, primary)
+  }
+  b.solid.rod(edge(s, -1, 0.22, h), edge(s, 1, 0.22, h), 0.144, primary)
+}
+function vault(b, s) {
+  // Continuous masonry vault with dark ribs, lit pockets and amber guide strips.
+  const arc = (t, i) => {
+    const a = (i * Math.PI) / 10
+    return point(t, route(t).w * Math.cos(a), 1.7 + 2.25 * Math.sin(a))
+  }
+  for (const k of [-1, 1]) {
+    const p = edge(s, k),
+      q = edge(s + 1, k)
+    b.stone.quad(
+      lift(p, -0.09),
+      lift(q, -0.09),
+      lift(q, 1.7),
+      lift(p, 1.7),
+      0x888480,
+      s / 3,
+      0,
+      (s + 1) / 3,
+      0.56,
+    )
+    b.solid.rod(lift(p, 0.65), lift(q, 0.65), 0.056, iron)
+    b.glow.quad(
+      edge(s, k, -0.025, 0.31),
+      edge(s + 1, k, -0.025, 0.31),
+      edge(s + 1, k, -0.025, 0.356),
+      edge(s, k, -0.025, 0.356),
+      0xe5a65b,
+    )
+    if (s % 8 === 0) {
+      b.solid.rod(p, lift(p, 1.7), 0.104, iron)
+      b.glow.rod(edge(s, k, -0.114, 1.17), edge(s, k, -0.114, 1.7), 0.055, 0xffd491)
+    }
+  }
+  for (let i = 0; i < 10; i++) {
+    const a = arc(s, i),
+      q = arc(s, i + 1)
+    b.stone.quad(
+      a,
+      q,
+      arc(s + 1, i + 1),
+      arc(s + 1, i),
+      0x656566,
+      i * 0.25,
+      s / 3,
+      (i + 1) * 0.25,
+      (s + 1) / 3,
+    )
+    if (s % 8 === 0) b.solid.rod(a, q, 0.1, iron)
+  }
+  if (s % 8 === 0) {
+    b.solid.rod(point(s, -0.88, 3.61), point(s, 0.88, 3.61), 0.13, dark)
+    b.glow.rod(point(s, -0.7, 3.53), point(s, 0.7, 3.53), 0.08, 0xffeed0)
+  }
+}
+function canopy(b, s, k) {
+  for (let i = 0; i < 10; i++) {
+    const a = s + i * 0.4,
+      d = a + 0.4
+    const c = i % 2 ? ivory : palette[Math.floor(s / 4) % 5]
+    const p = edge(a, k, 2.46, 2.82),
+      q = edge(d, k, 2.46, 2.82)
+    b.solid.quad(p, q, edge(d, k, 5.95, 3.72), edge(a, k, 5.95, 3.72), c)
+    b.solid.quad(p, q, lift(q, -0.23), lift(p, -0.23), c)
+  }
+  b.solid.rod(edge(s, k, 2.46), edge(s, k, 2.46, 2.85), 0.037, dark)
+}
+
+function section(scene, materials, start, random) {
+  const group = new T.Group()
+  scene.add(group)
+  const b = {}
+  for (const name of Object.keys(materials)) b[name] = new Batch()
+  for (let s = start; s < start + 40; s++) {
+    const step = stair(s),
+      jump = gapAt(s)
+    if (!jump) {
+      const n = step ? 3 : wood(s) ? 4 : 2
+      for (let j = 0; j < n; j++) pavement(b, s + j / n, s + (j + 1) / n, step)
+    }
+    if (tunnel(s)) {
+      vault(b, s)
+      if (portal(s)) arch(b, s)
+      continue
+    }
+    if (bridge(s) && s % 4 === 0) steelwork(b, s)
+    if (plaza(s)) {
+      const lower = jump ? route(jump.lip + jump.gap).y - 3.4 : undefined
+      for (const k of [-1, 1]) {
+        const at = (t, x) => {
+          const q = edge(t, k, x, -0.045)
+          if (jump) q[1] = lower
+          return q
+        }
+        const inner = (t) => at(t, jump ? -route(t).w : -0.08)
+        b.cobble.quad(inner(s), at(s, 8), at(s + 1, 8), inner(s + 1), 0xb5b2ad, 0, s / 3, 2.4, (s + 1) / 3)
+        if (jump) {
+          for (const t of [s, s + 1]) {
+            if (t !== jump.lip && t !== jump.lip + jump.gap) continue
+            const h = route(t).y - lower
+            b.stone.quad(inner(t), at(t, 8), lift(at(t, 8), h), lift(inner(t), h), 0xc8c1b7, 0, 0, 3.5, h / 3)
+          }
+        }
+        if (!jump)
+          b.stone.quad(
+            edge(s, k, 0, -4),
+            edge(s + 1, k, 0, -4),
+            edge(s + 1, k),
+            edge(s, k),
+            0x999999,
+            s / 3,
+            0,
+            (s + 1) / 3,
+            1,
+          )
+      }
+    }
+    for (const k of [-1, 1]) {
+      if (!plaza(s) && !bridge(s)) roadside(b, s, k)
+      if (!jump) {
+        if (plaza(s) || openView(s, k)) railing(b, s, k)
+        if (wall(s, k)) retaining(b, s, k)
+        if (step && !openView(s, k) && !wall(s, k)) {
+          b.solid.rod(edge(s, k, 0.031, 0.83), edge(s + 1, k, 0.031, 0.83), 0.031, iron)
+          b.solid.rod(edge(s, k, 0.031, 0.83), edge(s, k, 0.031), 0.021, iron)
+        }
+      }
+      if (plaza(s) && !jump && s % 3 === 0 && !gapAt(s + 2) && plaza(s + 2)) {
+        spectators(b, s, k, random)
+      }
+      if (s % 4 === 0 && !bridge(s)) {
+        if (plaza(s) && !openView(s, k) && !jump && s >= 880 && s < 1510 && plaza(s + 3) && !gapAt(s + 3))
+          canopy(b, s, k)
+        const high = plaza(s) ? 5.85 : wall(s, k) ? 0.55 : 0.16
+        const t = s + 4
+        if (!openView(s, k)) house(b, s, t, k, high, 8.55 + random() * 4.6, Math.floor(random() * 4), random)
+        else if (s >= 4 && s < 16)
+          house(b, s, t, k, 6.8, 4.54 + random() * 2, Math.floor(random() * 4), random)
+        if ((wall(s, k) || plaza(s) || openView(s, k)) && s % 12 === 0) {
+          const tree = edge(s, k, plaza(s) || s === 0 ? 4.7 : 2.5, openView(s, k) ? -4.5 : 0)
+          const size = 5.5 + random() * 5
+          for (const angle of [0.32, 1.8]) {
+            const r = size * 0.33
+            const left = tree.map((v, i) => v + [-r * Math.cos(angle), 0, -r * Math.sin(angle)][i])
+            const right = mix(left, tree, 2)
+            b.tree.quad(left, right, lift(right, size), lift(left, size))
+          }
+        }
+      }
+    }
+    if (!jump && s >= 12 && s % 16 === 0 && !wood(s)) festival(b, s)
+    if (portal(s)) arch(b, s)
+    if (gates.includes(s) || s === finishLine) {
+      for (const k of [-1, 1]) {
+        b.solid.rod(edge(s, k, 0.13), edge(s, k, 0.13, 3.93), 0.075, dark)
+        b.solid.rod(edge(s, k, 0.13), edge(s, k, 0.13, 1.54), 0.132, flame)
+      }
+      const v = s === finishLine ? 0 : 0.25
+      b.print.quad(
+        edge(s, -1, 0, 3.02),
+        edge(s, 1, 0, 3.02),
+        edge(s, 1, 0, 3.92),
+        edge(s, -1, 0, 3.92),
+        0xffffff,
+        0,
+        v + 0.004,
+        1,
+        v + 0.246,
+      )
+      const cols = 20
+      for (let j = 0; j < cols; j++)
+        for (let n = 0; n < 2; n++) {
+          const cell = (i, m) => edge(s + 0.25 * m, 1, 2 * route(s).w * (i / cols - 1), 0.024)
+          b.light.quad(
+            cell(j, n),
+            cell(j + 1, n),
+            cell(j + 1, n + 1),
+            cell(j, n + 1),
+            (j + n) % 2 ? ivory : dark,
+          )
+        }
+    }
+  }
+  for (const [name, material] of Object.entries(materials)) {
+    b[name].mesh(
+      material,
+      group,
+      !['cobble', 'light', 'print'].includes(name),
+      !['tree', 'people'].includes(name),
+    )
+  }
+  return group
+}
+
+export async function oldtown(scene) {
+  const loader = new T.TextureLoader()
+  const load = async (url) => {
+    const map = await loader.loadAsync(url)
+    map.colorSpace = T.SRGBColorSpace
+    map.anisotropy = 4
+    return map
+  }
+  const [bay, facade, atlas, crowd, foliage] = await Promise.all(
+    [port, houses, stone, people, tree].map(load),
+  )
+  const lit = (map = null) => new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, map })
+  const cutout = (map) =>
+    new T.MeshBasicMaterial({ side: T.DoubleSide, map, vertexColors: true, alphaTest: 0.52 })
+  function tile(x, y) {
+    const img = atlas.image,
+      sz = img.width / 2
+    const map = paint(640, 640, (c) =>
+      c.drawImage(img, x * sz + 3, y * sz + 3, sz - 6, sz - 6, 0, 0, 640, 640),
+    )
+    map.wrapS = map.wrapT = T.MirroredRepeatWrapping
+    return lit(map)
+  }
+  const banners = signs()
+  const mats = {
+    glow: new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide }),
+    solid: lit(),
+    light: lit(),
+    cobble: tile(0, 0),
+    stone: tile(1, 0),
+    plaster: tile(0, 1),
+    pine: tile(1, 1),
+    house: lit(facade),
+    tree: cutout(foliage),
+    people: cutout(crowd),
+    print: lit(banners),
+  }
+  atlas.dispose()
+  const sky = new Batch()
+  for (let j = 0; j < 160; j++) {
+    const at = (u, height) => [
+      260 * Math.sin((u - 0.5) * 5.38 + 0.06),
+      height,
+      -260 * Math.cos((u - 0.5) * 5.38 + 0.06),
+    ]
+    const u = j / 160,
+      v = (j + 1) / 160
+    sky.quad(at(u, -261), at(v, -261), at(v, 213), at(u, 213), 0xffffff, u, 0, v, 1)
+  }
+  const horizon = sky.mesh(
+    new T.MeshBasicMaterial({ map: bay, side: T.DoubleSide, depthWrite: false, fog: false }),
+    scene,
+    false,
+    false,
+  )
+  horizon.renderOrder = -100
+  // Keep a rolling window of blocks. Scenery is seeded by distance so that
+  // a recovery recreates exactly the same buildings without keeping 2.4 km in memory.
+  const sections = new Map()
+  return (camera, distance) => {
+    horizon.position.copy(camera.position)
+    const first = Math.max(0, Math.floor((distance - 22) / 40) * 40)
+    const last = Math.min(finishLine, Math.floor((distance + 192) / 40) * 40)
+    for (const [s, group] of sections) {
+      if (s >= first && s <= last) continue
+      scene.remove(group)
+      for (const mesh of group.children) mesh.geometry.dispose()
+      sections.delete(s)
+    }
+    for (let s = first; s <= last; s += 40) {
+      if (!sections.has(s)) {
+        let seed = 19339 + 7919 * s
+        const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+        sections.set(s, section(scene, mats, s, random))
+      }
+      sections.get(s).visible = s <= distance + 151
+    }
+  }
+}
