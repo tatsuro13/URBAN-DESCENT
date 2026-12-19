@@ -1,61 +1,107 @@
-# URBAN DESCENT
+# Urban Descent
 
-ポルト旧市街をイメージした架空のコースでタイムを競う、ブラウザ用の3Dダウンヒル自転車ゲームです。走行中の前輪とハンドル、石段や橋、曲がりくねった路地を一人称視点で描画します。5人のライバルと走るサンフランシスコのコースも選べます。
+A downhill mountain bike game for the browser. Race the clock through Porto's old town in first person, or chase five computer-controlled riders through San Francisco.
 
-**[Urban-Descent.html](./Urban-Descent.html)** を WebGL 2 対応ブラウザで開くと遊べます。外部通信やインストールは不要です。端末のファイルアプリでプレビューになる場合は、下記のWeb版を利用してください。
+![A rider descending a narrow stone staircase in Porto, seen from behind the handlebars](./docs/porto.jpg)
 
-![ポルトの石段を駆け下りる](./docs/porto.jpg)
+[Watch 10 seconds of gameplay with sound](./docs/descent.mp4) · [Play offline](#play-offline) · [Deploy to Cloudflare](#deploy-to-cloudflare)
 
-[10秒の走行動画を見る（音声あり）](./docs/descent.mp4)
+## Play offline
 
-## タイムアタック　ポルト
+Download [Urban-Descent.html](./Urban-Descent.html) using **Download raw file** on GitHub. Open the saved file in a browser with WebGL 2 support. The file includes the game, artwork, and fonts, so you can play without a server or internet connection.
 
-「タイムアタック」を選んだ状態で「レース開始」または Enter を押します。全長2.4 km、高低差551 m。24区間の石段、3本の鉄橋、石造りのトンネルを抜けてゴールを目指します。
+The menus are in Japanese. Leave **タイムアタック** (Time Trial) selected for Porto, or choose **6人レース** (Six-Rider Race) for San Francisco. Click **レース開始** (Start Race) or press **Enter**. Hold **↑** to pedal after the countdown.
 
-最も狭い路地は幅1.18 m。幅86 cmのハンドルを中央に保っても、左右の壁までそれぞれ16 cmです。狭い石段では出口を見ながら小さくハンドルを切ってください。最初のジャンプ台は112 m地点です。踏み切る前に進路を整えて加速しましょう。コース上のジャンプ台は全部で10か所あります。
+## Courses
 
-| 操作 | キー | タッチ |
+| Course | Distance | Descent | Goal |
+| --- | ---: | ---: | --- |
+| Porto | 2.4 km | 551 m | Beat your best time through 24 flights of stairs, three bridges, and ten jumps. |
+| San Francisco | 1.8 km | 270 m | Dodge the red-and-white barriers and finish ahead of five rivals. |
+
+### Porto
+
+The narrowest alley is 1.18 m wide. With an 86 cm handlebar, riding down the center leaves just 16 cm on either side. Use short steering inputs on the stairs. Line up early and pedal into the first jump at 112 m. You cannot steer in midair.
+
+- **BAM!** means a grip clipped a wall. You lose speed and the bike kicks away from that side.
+- **CRASH!** lets you restart at the last gate with a three-second penalty. Before the first gate, you return to the start.
+- The 24 timing gates compare your splits with your best run. A negative split means you are ahead. Cornering assist is on by default, and each assist setting has its own personal best.
+- For a close pass, ride within 14 cm of a wall at over 46.8 km/h without touching it. Each 20 m section can count once per run.
+
+### San Francisco
+
+Use the orange ramps for automatic jumps, or press **Space** to jump over a barrier. Check your split times at 600 m and 1,200 m. Press **C** to switch between the chase camera and first-person view.
+
+## Controls
+
+| Action | Keyboard | Touch |
 | --- | --- | --- |
-| ハンドル | ← → または A D | 画面左側を左右にドラッグ、または矢印ボタン |
-| ペダル | ↑ または W | 加速を長押し |
-| ブレーキ | ↓、S、Space | 減速を長押し |
-| カメラの揺れ・視野角の変化・周辺のブレ | C | 右上のカメラ |
-| タイム・速度・残り距離の表示 | H | 設定で変更 |
-| 一時停止 | Esc または P | 右上の一時停止 |
-| 最初から再挑戦 | R | 一時停止 → リトライ |
+| Steer | ← / → or A / D | Tap the arrows, or drag on the left side in Porto |
+| Pedal | ↑ or W | Hold 加速 |
+| Brake | ↓ or S, also Space in Porto | Hold 減速 |
+| Jump | Space in San Francisco, automatic in Porto | Tap ジャンプ in San Francisco |
+| Camera motion in Porto or view in San Francisco | C | Camera button |
+| Show or hide the Porto timing display | H | Settings → タイムと速度を表示 |
+| Pause | Esc or P | Pause button |
+| Restart | R | Pause → リトライ |
 
-- 最初はカーブ補助が有効です。タイトル画面の設定でオフにすると自動減速が弱まり、コーナーへの進入速度とハンドルの切り方がタイムに大きく影響します。
-- 壁にハンドルをこすると、ぶつかった側に「BAM!」が出て減速します。転倒や着地失敗で「CRASH!」が出た場合は、3秒のペナルティで直前のゲートから復帰できます。ゲートをまだ通過していない場合はスタートに戻ります。
-- 24か所のゲートで通過タイムを計測します。自己ベストがあると通過時にその記録との差が表示され、マイナスは自己ベストより速いペースです。コース変更前の記録と区別し、カーブ補助のオン・オフ別に保存します。
-- 時速46.8 kmを超え、ハンドルと壁の隙間が14 cm未満のまま走り抜けると「すれすれ通過」に加算されます。接触直後は対象外です。20 mごとの区間で1回までカウントします。
+The gear button opens settings. Choose **グラフィック → 軽量** for lower graphics quality, or turn off **カメラの揺れ** to reduce camera motion. Settings and personal bests stay in the browser. The offline file and each hosted address keep separate records.
 
-## 6人レース　サンフランシスコ
+## Deploy to Cloudflare
 
-全長1.8 km、高低差270 m。赤白のバリケードを避け、5人のライバルより早くゴールすると1位です。ハンドルは矢印ボタンかキーボードで操作します。こちらでは Space でジャンプ、C で追走視点と一人称視点を切り替えます。オレンジのジャンプ台でも自動的に飛び出します。600 mと1,200 mで通過タイムを計測します。
+Push the project to GitHub with `package.json`, `package-lock.json`, and `index.html` at the repository root. Keep `src/` and `public/` in the repository. Cloudflare builds the site from source, so you can leave `node_modules/` and `dist/` out of Git.
 
-記録と設定はブラウザのローカルストレージに保存します。ファイル版とWeb版では保存先が異なります。動作が重い場合は歯車ボタンでグラフィックを「軽量」にすると影の描画と周辺のブレを省略できます。
+Choose **one** of the following deployment paths. Both serve the same static game. The game needs no database, API keys, or server-side code.
 
-## Web版の開発とビルド
+### Cloudflare Pages via GitHub
 
-Node.js 24 で動作を確認しています。
+1. In the [Cloudflare dashboard](https://dash.cloudflare.com/?to=/:account/workers-and-pages), open **Workers & Pages → Create application**. Follow the **Get started** or **Continue to Pages** link for Pages.
+2. Choose **Import an existing Git repository**, connect GitHub, and select your repository.
+3. Enter these build settings.
 
-| コマンド | 用途 |
+   | Setting | Value |
+   | --- | --- |
+   | Production branch | `main` or your default branch |
+   | Framework preset | None |
+   | Root directory | Leave blank for the repository root |
+   | Build command | `npm run build` |
+   | Build output directory | `dist` |
+
+4. Select **Save and Deploy**. Open the resulting `pages.dev` URL and start a race to check that the 3D course loads.
+
+Cloudflare rebuilds the production site when you push to the production branch. See the [Pages Git integration guide](https://developers.cloudflare.com/pages/get-started/git-integration/).
+
+### Cloudflare Workers with static assets
+
+1. In **Workers & Pages → Create application**, select **GitHub** and choose the repository.
+2. Use the repository root and set the Worker name to `urban-descent`. If you choose another name, update `name` in [wrangler.jsonc](./wrangler.jsonc) to match.
+3. Set the build command to `npm run build` and the deploy command to `npx wrangler deploy`.
+4. Select **Save and Deploy** and open the resulting `workers.dev` URL.
+
+The [Workers configuration](./wrangler.jsonc) points to `./dist`. For details, see [Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/) and [static assets](https://developers.cloudflare.com/workers/static-assets/get-started/).
+
+## Local development
+
+Use Node.js 24 and npm. Run these commands from the project root.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open the URL printed by Vite. Keep the terminal running while you play. The development URL only works on your machine while the server is running. Share the Cloudflare URL with other players.
+
+| Command | Purpose |
 | --- | --- |
-| `npm ci` | ロックファイルから依存関係をインストール |
-| `npm run dev` | 開発サーバーで起動 |
-| `npm run dev -- --host 0.0.0.0` | 同じ信頼できるネットワーク上のスマホから開発サーバーに接続 |
-| `npm test` | 走行物理、衝突、順位、計測のテスト |
-| `npm run build` | 静的ホスティング用のファイルを dist/ に出力 |
-| `npm run preview` | ビルド結果をローカルで確認 |
-| `npm run standalone` | 画像、フォント、3Dエンジンをまとめた単体HTMLを再生成 |
+| `npm test` | Test steering, jumps, collisions, recovery, timing, and race results. |
+| `npm run build` | Generate the static site in `dist/`. |
+| `npm run preview` | Serve the latest production build locally. |
+| `npm run standalone` | Rebuild `Urban-Descent.html` after changing the game. |
 
-### 実装
+## How it works
 
-- ポルトの路面、空中の軌道、ゲート、衝突判定は `src/descent.js`、サンフランシスコの障害物やライバルは `src/race.js` で毎秒120ステップ計算します。自転車の挙動はゲーム用に簡略化しています。
-- `src/render.js` は WebGL の初期化と画質調整を担当します。ポルトの建物や路面を `src/oldtown.js`、視点と周辺のブレを `src/porto-view.js` と `src/rush.js`、自転車の手元と前輪を `src/cockpit.js` で組み立てます。サンフランシスコの街並みと自転車は `src/city.js`、`src/bike.js` で生成します。
-- `src/audio.js` で風切り音、石段の振動、フリーホイール、ブレーキなどの音を合成します。
-- `src/main.js` は入力、ゲーム進行、記録の保存を担当します。
+- [Porto](./src/descent.js) and [San Francisco](./src/race.js) simulate the bike at 120 steps per second. The physics are tuned for gameplay.
+- [Three.js rendering](./src/render.js) draws the city, riders, and bike. [The cockpit](./src/cockpit.js) and [Porto camera](./src/porto-view.js) respond to steering, speed, and landings.
+- [Web Audio](./src/audio.js) generates wind, freewheel, braking, and impact sounds. [The game loop](./src/main.js) handles input, timing, and saved records.
 
-[アート素材と生成プロンプト](./ART.md) ／ [Three.jsとフォントのライセンス](./public/licenses.txt)
-
-[検証内容と既知の制約](./docs/verification.md)
+[Artwork and generation prompts](./ART.md) · [Third-party licenses](./public/licenses.txt) · [Test notes and limitations in Japanese](./docs/verification.md)
