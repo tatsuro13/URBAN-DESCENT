@@ -16,14 +16,12 @@ if (js.length !== 1 || !css) throw new Error('Expected one script and one styles
 const image = async (name, type) =>
   'data:image/' + type + ';base64,' + (await readFile('public/' + name)).toString('base64')
 const mark = await image('mark.svg', 'svg+xml')
-const cover = await image('cover.webp', 'webp')
 const drop = await image('drop.webp', 'webp')
 const html = output
   .find((file) => file.fileName === 'index.html')
   .source.replace(/<meta property="og:image"[^>]*>/, '')
   .replace(/<link rel="preload" as="image"[^>]*>/, '')
   .replaceAll('./mark.svg', mark)
-  .replaceAll('./cover.webp', cover)
   .replaceAll('./drop.webp', drop)
   .replace(/<link rel="stylesheet"[^>]*>/, () => '<style>' + css.source + '</style>')
   .replace(

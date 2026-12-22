@@ -186,8 +186,23 @@ header {
 .menu {
   display: grid;
   justify-items: start;
-  --scale: min(11.45vw, 18.5cqh);
-  padding-top: 2.4cqh;
+  --scale: min(11.25vw, 16.7cqh);
+}
+.event-name {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  margin-bottom: 2.6cqh;
+  font-size: clamp(13px, 1.04vw, 19px);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-shadow: 0 2px 6px #000;
+}
+.event-name::before {
+  content: '';
+  width: 2em;
+  height: 3px;
+  background: var(--fire);
 }
 h1 {
   font:
@@ -218,6 +233,9 @@ h1 span {
   margin-top: 0.22em;
   padding-top: calc(var(--scale) * 0.17);
   text-shadow: 0 1px 6px #000b;
+}
+.course b {
+  font: inherit;
 }
 .course span {
   gap: 0.36em;
@@ -348,9 +366,7 @@ h1 span {
 }
 #vignette {
   pointer-events: none;
-  background:
-    radial-gradient(ellipse, #06080900 47%, #03060d4f 100%),
-    linear-gradient(#03061259, transparent 21%, transparent 83%, #060b1666);
+  background: radial-gradient(ellipse, transparent 48%, #14121352 100%);
 }
 #vignette.hit {
   box-shadow: inset 0 0 9vw #ff4100ac;
@@ -362,7 +378,6 @@ h1 span {
     0 2px 7px #050912a6,
     0 0 2px #0005;
 }
-.position,
 .dash,
 #speedo,
 #countdown,
@@ -371,44 +386,19 @@ h1 span {
 #touch {
   position: absolute;
 }
-.position,
 .dash {
   top: var(--top);
-}
-.position {
   left: var(--left);
-  transform: skew(-8deg);
-  line-height: 0.86;
-}
-.position small {
-  font-size: 16px;
-  letter-spacing: 0.14em;
-}
-.position b,
-#speedo strong {
-  font:
-    400 clamp(58px, 6.5vw, 96px)/1.17 Anton,
-    sans-serif;
-}
-.position span {
-  font-size: 34px;
-  margin-left: 6px;
-}
-.dash {
-  text-align: center;
-  left: 50%;
-  transform: translateX(-50%);
-  width: clamp(190px, 25vw, 420px);
+  width: clamp(140px, 17vw, 250px);
 }
 #timer {
-  font: 700 clamp(26px, 2.6vw, 44px)/1 var(--numbers);
+  font: 700 clamp(23px, 2vw, 34px)/1 var(--numbers);
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.025em;
 }
-.track,
-.meter {
-  height: 5px;
-  margin: 12px 0 5px;
+.track {
+  height: 3px;
+  margin: 7px 0 4px;
   background: #171c22a8;
   position: relative;
   box-shadow: 0 0 1px #fff;
@@ -418,8 +408,7 @@ h1 span {
   right: -19px;
   top: -11px;
 }
-.track i,
-.meter i {
+.track i {
   display: block;
   position: absolute;
   inset: 0;
@@ -437,22 +426,18 @@ h1 span {
   position: absolute;
 }
 #remaining {
-  font: 700 14px/1.3 sans-serif;
+  font: 700 12px/1.3 sans-serif;
   letter-spacing: 0.05em;
 }
 #speedo {
-  bottom: var(--bottom);
-  right: var(--right);
-  font-size: 24px;
+  top: calc(var(--top) + 72px);
+  left: var(--left);
+  font-size: 16px;
   font-style: italic;
-  min-width: 154px;
-  text-align: right;
   transform: skew(-8deg);
 }
-.meter {
-  height: 9px;
-  margin: 2px 0;
-  mask-image: repeating-linear-gradient(to right, #000 0 8px, transparent 8px 11px);
+#speed {
+  font: 400 28px/1.17 Anton, sans-serif;
 }
 #countdown {
   font:
@@ -476,8 +461,11 @@ h1 span {
   font-size: 16px;
 }
 #hints {
-  left: var(--left);
-  bottom: var(--bottom);
+  left: 50%;
+  top: 60%;
+  width: max-content;
+  transform: translateX(-50%);
+  text-shadow: 0 1px 6px #000;
   font: 700 14px sans-serif;
 }
 kbd {
@@ -660,21 +648,13 @@ input {
     display: block;
     margin-top: 14px;
   }
-  #speedo {
-    bottom: calc(var(--bottom) + clamp(64px, 11vw, 97px));
-    font-size: 18px;
-    min-width: 90px;
-  }
-  #speedo strong {
-    font-size: 41px;
-  }
 }
 @container (aspect-ratio < 6/5) {
   .cover {
-    object-position: 77% 50%;
+    object-position: 60% center;
   }
   .menu {
-    --scale: min(16vw, 15.3cqh);
+    --scale: min(16vw, 14.1cqh);
     align-self: flex-end;
     margin-bottom: 16cqh;
   }
@@ -728,30 +708,9 @@ input {
   #hints {
     display: none;
   }
-  .position b {
-    font-size: 42px;
-  }
-  .position small {
-    font-size: 12px;
-  }
-  .position span {
-    font-size: 21px;
-  }
-  .dash {
-    width: 29vw;
-  }
-  .track {
-    margin: 7px 0 2px;
-  }
   .track svg {
     width: 15px;
     right: -14px;
-  }
-  #remaining {
-    font-size: 12px;
-  }
-  #timer {
-    font-size: 22px;
   }
 }
 @container (aspect-ratio < 3/4) {
@@ -759,11 +718,10 @@ input {
     margin-inline: var(--left) var(--right);
   }
   .cover {
-    object-position: 77% top;
     mask-image: linear-gradient(black 62%, transparent 87%);
   }
   .menu {
-    --scale: min(19vw, 12.3cqh);
+    --scale: min(19vw, 11.8cqh);
     margin-bottom: 15cqh;
   }
   #home:after {
@@ -812,14 +770,8 @@ input {
     height: 15.6vw;
     font-size: 10px;
   }
-  .dash {
-    left: 46%;
-  }
 }
 @container (height < 560px) and (aspect-ratio >= 6/5) {
-  .menu {
-    --scale: 18cqh;
-  }
   .course {
     font-size: 14px;
   }
@@ -839,31 +791,14 @@ input {
   .brand {
     font-size: 15px;
   }
-  .position b,
-  #speedo strong {
-    font-size: 36px;
-  }
-  .meter {
-    height: 5px;
-  }
-  #timer {
-    font-size: 22px;
-  }
   #touch button {
     width: 57px;
     height: 57px;
-  }
-  #speedo {
-    min-width: 94px;
-    font-size: 18px;
   }
 }
 @container (height < 380px) {
   .record {
     display: none;
-  }
-  .menu {
-    padding-top: 10cqh;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -910,90 +845,8 @@ input {
   }
 }
 
-/* The two events share menus, but have their own instruments and controls. */
-.modes {
-  display: flex;
-  gap: 1.75em;
-  margin-bottom: 2.1cqh;
-  border-bottom: 1px solid #fff6;
-}
-.modes button {
-  color: #e4e4e4;
-  font-size: clamp(13px, 1.04vw, 19px);
-  letter-spacing: 0.06em;
-  font-weight: 700;
-  position: relative;
-  text-shadow: 0 2px 6px #000;
-}
-.modes button[aria-pressed='true'] {
-  color: white;
-}
-.modes button:after {
-  content: '';
-  position: absolute;
-  inset: auto 0 -1px;
-  height: 3px;
-  background: var(--fire);
-  transition: transform 0.18s;
-  transform: scaleX(0);
-}
-.modes button[aria-pressed='true']:after,
-.modes button:hover:after {
-  transform: scaleX(1);
-}
-.menu {
-  --scale: min(11.25vw, 16.7cqh);
-  padding-top: 0;
-}
-.course b {
-  font: inherit;
-}
-#game[data-course='classic'] .portoOnly,
-#game[data-course='porto'] :is(.classicOnly, .position, .meter, [data-hold='jump']),
 #game.clean :is(.dash, #speedo, #hints, #status) {
   display: none !important;
-}
-#game[data-course='porto'] .dash {
-  width: clamp(140px, 17vw, 250px);
-  top: var(--top);
-  left: var(--left);
-  transform: none;
-  text-align: left;
-}
-#game[data-course='porto'] #timer {
-  font-size: clamp(23px, 2vw, 34px);
-}
-#game[data-course='porto'] .track {
-  height: 3px;
-  margin: 7px 0 4px;
-}
-#game[data-course='porto'] #remaining {
-  font-size: 12px;
-}
-#game[data-course='porto'] #speedo {
-  bottom: auto;
-  right: auto;
-  left: var(--left);
-  top: calc(var(--top) + 72px);
-  min-width: 0;
-  font-size: 16px;
-}
-#game[data-course='porto'] #speed {
-  font-size: 28px;
-}
-#game[data-course='porto'] #hints {
-  bottom: auto;
-  left: 50%;
-  top: 60%;
-  width: max-content;
-  transform: translateX(-50%);
-  text-shadow: 0 1px 6px #000;
-}
-#game[data-course='porto'] #vignette {
-  background: radial-gradient(ellipse, transparent 48%, #14121352 100%);
-}
-#game[data-course='porto'] #vignette.hit {
-  box-shadow: inset 0 0 9vw #ff4100ac;
 }
 #game.clean[data-state='race'] header {
   opacity: 0;
@@ -1010,38 +863,26 @@ input {
   inset: 18% 50% 0 0;
 }
 @media (any-pointer: coarse) {
-  #game[data-course='porto'] #dragZone {
+  #dragZone {
     display: block;
   }
   #game.clean[data-state='race'] header {
     opacity: 1;
   }
 }
-@container (aspect-ratio < 6/5) {
-  .menu {
-    --scale: min(16vw, 14.1cqh);
-  }
-  #game[data-course='porto'] .cover {
-    object-position: 60% center;
-  }
-}
-@container (aspect-ratio < 3/4) {
-  .menu {
-    --scale: min(19vw, 11.8cqh);
-  }
-  .modes {
-    margin-bottom: 1.2cqh;
-  }
-}
 @container (width < 520px) {
-  #game[data-course='porto'] .dash {
+  .dash {
     width: 116px;
   }
-  #game[data-course='porto'] #speedo {
+  #speedo {
     top: calc(var(--top) + 59px);
   }
-  #game[data-course='porto'] #speed {
+  #speed {
     font-size: 24px;
+  }
+  #status {
+    top: 29%;
+    font-size: 0.94rem;
   }
 }
 @container (height < 540px) and (aspect-ratio > 6/5) {
@@ -1049,8 +890,8 @@ input {
     --scale: 15cqh;
     padding-top: 2.8cqh;
   }
-  .modes {
-    margin: 0 0 2cqh 0;
+  .event-name {
+    margin-bottom: 2cqh;
   }
   .actions {
     margin-top: 3cqh;
@@ -1064,8 +905,8 @@ input {
     --scale: 13.8cqh;
     padding-top: 11cqh;
   }
-  .modes {
-    margin-bottom: 1cqh;
+  .event-name {
+    margin-bottom: 1.5cqh;
   }
 }
 
@@ -1159,11 +1000,5 @@ input {
   #hitArt.wreck {
     left: 50%;
     width: 86vw;
-  }
-}
-@container (width < 520px) {
-  #game[data-course='porto'] #status {
-    top: 29%;
-    font-size: 0.94rem;
   }
 }

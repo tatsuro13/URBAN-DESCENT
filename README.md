@@ -1,6 +1,6 @@
 # Urban Descent
 
-A downhill mountain bike game for the browser. Race the clock through Porto's old town in first person, or chase five computer-controlled riders through San Francisco.
+A first-person downhill mountain bike game for the browser. Race the clock through Porto's old town.
 
 ![A rider descending a narrow stone staircase in Porto, seen from behind the handlebars](./docs/porto.jpg)
 
@@ -10,16 +10,11 @@ A downhill mountain bike game for the browser. Race the clock through Porto's ol
 
 Download [Urban-Descent.html](./Urban-Descent.html) using **Download raw file** on GitHub. Open the saved file in a browser with WebGL 2 support. The file includes the game, artwork, and fonts, so you can play without a server or internet connection.
 
-The menus are in Japanese. Leave **タイムアタック** (Time Trial) selected for Porto, or choose **6人レース** (Six-Rider Race) for San Francisco. Click **レース開始** (Start Race) or press **Enter**. Hold **↑** to pedal after the countdown.
+The menus are in Japanese. Click **レース開始** (Start Race) or press **Enter** to start the time trial. Hold **↑** to pedal after the countdown.
 
-## Courses
+## Porto
 
-| Course | Distance | Descent | Goal |
-| --- | ---: | ---: | --- |
-| Porto | 2.4 km | 551 m | Beat your best time through 24 flights of stairs, three bridges, and ten jumps. |
-| San Francisco | 1.8 km | 270 m | Dodge the red-and-white barriers and finish ahead of five rivals. |
-
-### Porto
+The 2.4 km course drops 551 m over 24 flights of stairs, three bridges, and ten jumps.
 
 The narrowest alley is 1.18 m wide. With an 86 cm handlebar, riding down the center leaves just 16 cm on either side. Use short steering inputs on the stairs. Line up early and pedal into the first jump at 112 m. You cannot steer in midair.
 
@@ -28,20 +23,16 @@ The narrowest alley is 1.18 m wide. With an 86 cm handlebar, riding down the cen
 - The 24 timing gates compare your splits with your best run. A negative split means you are ahead. Cornering assist is on by default, and each assist setting has its own personal best.
 - For a close pass, ride within 14 cm of a wall at over 46.8 km/h without touching it. Each 20 m section can count once per run.
 
-### San Francisco
-
-Use the orange ramps for automatic jumps, or press **Space** to jump over a barrier. Check your split times at 600 m and 1,200 m. Press **C** to switch between the chase camera and first-person view.
-
 ## Controls
 
 | Action | Keyboard | Touch |
 | --- | --- | --- |
-| Steer | ← / → or A / D | Tap the arrows, or drag on the left side in Porto |
+| Steer | ← / → or A / D | Tap the arrows, or drag on the left side |
 | Pedal | ↑ or W | Hold 加速 |
-| Brake | ↓ or S, also Space in Porto | Hold 減速 |
-| Jump | Space in San Francisco, automatic in Porto | Tap ジャンプ in San Francisco |
-| Camera motion in Porto or view in San Francisco | C | Camera button |
-| Show or hide the Porto timing display | H | Settings → タイムと速度を表示 |
+| Brake | ↓, S or Space | Hold 減速 |
+| Jump | Automatic at ramps | Automatic at ramps |
+| Toggle camera motion | C | Camera button |
+| Show or hide the timing display | H | Settings → タイムと速度を表示 |
 | Pause | Esc or P | Pause button |
 | Restart | R | Pause → リトライ |
 
@@ -100,8 +91,8 @@ Open the URL printed by Vite. Keep the terminal running while you play. The deve
 
 ## How it works
 
-- [Porto](./src/descent.js) and [San Francisco](./src/race.js) simulate the bike at 120 steps per second. The physics are tuned for gameplay.
-- [Three.js rendering](./src/render.js) draws the city, riders, and bike. [The cockpit](./src/cockpit.js) and [Porto camera](./src/porto-view.js) respond to steering, speed, and landings.
+- [The simulation](./src/descent.js) updates the bike at 120 steps per second. The physics are tuned for gameplay.
+- [Three.js rendering](./src/render.js) draws the city and bike. [The cockpit](./src/cockpit.js) and [Porto camera](./src/porto-view.js) respond to steering, speed, and landings.
 - [Web Audio](./src/audio.js) generates wind, freewheel, braking, and impact sounds. [The game loop](./src/main.js) handles input, timing, and saved records.
 
 [Artwork and generation prompts](./ART.md) · [Third-party licenses](./public/licenses.txt) · [Test notes and limitations in Japanese](./docs/verification.md)

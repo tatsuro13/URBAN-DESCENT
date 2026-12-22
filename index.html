@@ -77,7 +77,7 @@
         <path d="M7.5 18.5H17a3.25 3.25 0 0 0 0-6.5H7a3.25 3.25 0 0 1 0-6.5h9.5" />
       </symbol>
     </svg>
-    <div id="game" data-state="home" data-course="porto">
+    <div id="game" data-state="home">
       <header>
         <div class="brand"><img src="./mark.svg" width="54" height="36" alt="" />DOWNHILL <b>MTB</b></div>
         <div class="tools" role="group" aria-label="ゲーム設定と表示">
@@ -90,7 +90,7 @@
           <button class="icon" id="full" aria-label="全画面表示" title="全画面表示">
             <svg><use href="#expand" /></svg>
           </button>
-          <button class="icon" id="view" aria-label="視点切替" title="視点切替 (C)" hidden>
+          <button class="icon" id="view" aria-label="カメラの揺れ (C)" title="カメラの揺れ (C)" hidden>
             <svg><use href="#camera" /></svg>
           </button>
           <button class="icon" id="stop" aria-label="一時停止" title="一時停止 (Esc)" hidden>
@@ -100,26 +100,13 @@
       </header>
       <main>
         <section id="home" class="hero" data-enter aria-label="タイトル">
-          <img
-            class="cover"
-            id="cover"
-            data-classic="./cover.webp"
-            data-porto="./drop.webp"
-            src="./drop.webp"
-            alt=""
-            fetchpriority="high"
-          />
+          <img class="cover" src="./drop.webp" alt="" fetchpriority="high" />
           <div class="wrap">
             <div class="menu">
-              <div class="modes" role="group" aria-label="レース選択">
-                <button id="solo" aria-pressed="true">タイムアタック</button>
-                <button id="pack" aria-pressed="false">6人レース</button>
-              </div>
+              <div class="event-name">タイムアタック</div>
               <h1 lang="en" aria-label="Urban Descent">URBAN <span>DESCENT</span></h1>
               <div class="course">
-                <span
-                  ><svg><use href="#location" /></svg><b id="locationName">PORTO</b></span
-                >
+                <span><svg><use href="#location" /></svg>PORTO</span>
                 <i></i
                 ><span
                   ><svg><use href="#route" /></svg><b id="distance">2.4 km</b></span
@@ -150,26 +137,19 @@
         <canvas
           id="world"
           role="img"
-          aria-label="ダウンヒルレース。左右にハンドルを切って障害物を避け、ゴールを目指します。"
+          aria-label="ポルトのタイムアタック。狭い路地や石段を駆け下り、最速タイムを目指します。"
           hidden
         ></canvas>
         <div id="vignette" hidden></div>
         <div id="hud" hidden>
-          <div class="position">
-            <small>POSITION</small>
-            <div><b id="place">6</b><span>/ 6</span></div>
-          </div>
           <div class="dash">
             <strong id="timer">00:00.000</strong>
             <div class="track">
               <i id="completed"></i><svg><use href="#flag" /></svg>
             </div>
-            <span id="remaining">残り 1,800 m</span>
+            <span id="remaining">残り 2,400 m</span>
           </div>
-          <div id="speedo">
-            <strong id="speed">0</strong> km/h
-            <div class="meter"><i id="rpm"></i></div>
-          </div>
+          <div id="speedo"><strong id="speed">0</strong> km/h</div>
           <div id="status"></div>
           <div id="countdown" role="status"></div>
           <svg id="hitArt" viewBox="0 0 460 310" aria-hidden="true">
@@ -227,8 +207,7 @@
           </svg>
           <div id="hints">
             <kbd>←</kbd><kbd>→</kbd> ステア <kbd>↑</kbd> 加速 <kbd>↓</kbd> ブレーキ
-            <span class="classicOnly"><kbd>Space</kbd> ジャンプ</span
-            ><span class="portoOnly"><kbd>R</kbd> 再挑戦 <kbd>H</kbd> 表示切替</span>
+            <kbd>R</kbd> 再挑戦 <kbd>H</kbd> 表示切替
           </div>
           <div id="dragZone" aria-hidden="true"></div>
           <div id="touch">
@@ -240,8 +219,7 @@
               </button>
             </div>
             <div>
-              <button data-hold="jump">ジャンプ</button><button data-hold="brake">減速</button
-              ><button data-hold="pedal">加速</button>
+              <button data-hold="brake">減速</button><button data-hold="pedal">加速</button>
             </div>
           </div>
         </div>
@@ -253,17 +231,11 @@
           <div id="caption"></div>
           <h2 id="heading"></h2>
           <div id="instructions" hidden>
-            <div class="portoOnly">
-              <p>
-                最も狭い路地は幅1.18
-                m。石段に入る前に進路を決め、左右のキーを短く押してハンドルを微調整しよう。ジャンプ台の手前から加速し、まっすぐ踏み切ります。
-              </p>
-              <p class="touch-info">
-                左半分を左右にドラッグするか矢印で操舵し、右手で加速・減速します。ジャンプ台では自動で飛び出します。
-              </p>
-            </div>
-            <p class="classicOnly">
-              坂道では自然に加速します。赤白のバリケードを避け、オレンジのジャンプ台で飛び越えよう。
+            <p>
+              最も狭い路地は幅1.18 m。石段に入る前に進路を決め、左右のキーを短く押してハンドルを微調整しよう。ジャンプ台の手前から加速し、まっすぐ踏み切ります。
+            </p>
+            <p class="touch-info">
+              左半分を左右にドラッグするか矢印で操舵し、右手で加速・減速します。ジャンプ台では自動で飛び出します。
             </p>
             <dl class="keys">
               <div>
@@ -276,17 +248,13 @@
               </div>
               <div>
                 <dt>ブレーキ</dt>
-                <dd><kbd>↓</kbd> / <kbd>S</kbd></dd>
+                <dd><kbd>↓</kbd> / <kbd>S</kbd> / <kbd>Space</kbd></dd>
               </div>
               <div>
-                <dt><span class="classicOnly">ジャンプ</span><span class="portoOnly">ブレーキ</span></dt>
-                <dd><kbd>Space</kbd></dd>
-              </div>
-              <div>
-                <dt><span class="classicOnly">視点切替</span><span class="portoOnly">カメラの揺れ</span></dt>
+                <dt>カメラの揺れ</dt>
                 <dd><kbd>C</kbd></dd>
               </div>
-              <div class="portoOnly">
+              <div>
                 <dt>再挑戦 / 表示切替</dt>
                 <dd><kbd>R</kbd> / <kbd>H</kbd></dd>
               </div>
@@ -295,19 +263,10 @@
                 <dd><kbd>Esc</kbd></dd>
               </div>
             </dl>
-            <p class="touch-info classicOnly">
-              画面下の矢印で左右に移動。加速・減速は長押し、ジャンプはタップ。右上のカメラで視点を切り替えられます。
-            </p>
           </div>
           <div id="options" hidden>
-            <label class="portoOnly">カーブ補助<input id="assist" type="checkbox" /></label>
-            <label class="portoOnly">タイムと速度を表示<input id="showHud" type="checkbox" /></label>
-            <label class="classicOnly"
-              >カメラ<select id="cameraMode">
-                <option value="follow">後方視点</option>
-                <option value="helmet">一人称視点</option>
-              </select></label
-            >
+            <label>カーブ補助<input id="assist" type="checkbox" /></label>
+            <label>タイムと速度を表示<input id="showHud" type="checkbox" /></label>
             <label
               >グラフィック<select id="quality">
                 <option value="auto">自動</option>
@@ -324,7 +283,7 @@
             <strong id="recordText"></strong>
             <div class="stats">
               <span>最高速度 <b id="topSpeed"></b></span><span>ジャンプ <b id="jumps"></b></span>
-              <span class="portoOnly">すれすれ通過 <b id="closeCalls"></b></span>
+              <span>すれすれ通過 <b id="closeCalls"></b></span>
             </div>
           </div>
           <p id="problem" hidden></p>

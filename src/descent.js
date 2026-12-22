@@ -1,7 +1,7 @@
 // Arc length on the map, lateral offset and altitude are in metres.
 // Heading is positive clockwise from the river (-Z). Physics and rendering
 // sample the same path so railings and landing edges agree with the tyres.
-import { clamp } from './race.js'
+import { clamp } from './utils.js'
 // Beyond the historic stairs the route crosses the gorge, runs through the
 // viaduct, climbs onto the outer ramparts and descends to the wharf.
 export const finishLine = 2400
@@ -406,7 +406,6 @@ export class Descent {
   constructor(emit = () => {}, assist = true) {
     this.emit = emit
     this.assist = assist
-    this.porto = true
     this.time = this.maxSpeed = this.jumps = this.falls = 0
     this.passedClose = new Set()
     this.splits = []

@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { formatTime } from '../src/utils.js'
 import {
   Descent,
   route,
@@ -30,6 +31,11 @@ const run = (race, control = line, until = finishLine) => {
     race.tick(dt, control(race.player))
   }
 }
+
+test('the stopwatch rounds to milliseconds and carries over to the next minute', () => {
+  assert.equal(formatTime(59.9997), '01:00.000')
+  assert.equal(formatTime(83.907), '01:23.907')
+})
 
 test('Porto route has continuous walls, 24 flights of stairs and ten clear takeoffs', () => {
   assert.equal(drop, 551)

@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { makeWheel } from './bike.js'
 import { Batch } from './geometry.js'
-import { clamp } from './race.js'
+import { clamp } from './utils.js'
 
 // Foreground camera independent of the world field of view. The rider's
 // elbows can stay outside the frame as the head looks into the next bend.
@@ -95,7 +95,7 @@ export function cockpit() {
   }
   bar.mesh(metal, fork, false, false)
   suit.mesh(kit, fork, false, false)
-  const wheel = makeWheel(true).mesh(kit, fork, false, false)
+  const wheel = makeWheel().mesh(kit, fork, false, false)
   wheel.position.set(0, -0.495, -0.55)
   return (renderer, r, aspect, shake, steer, phase) => {
     camera.aspect = aspect

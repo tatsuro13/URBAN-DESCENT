@@ -3,7 +3,7 @@ import { oldtown } from './oldtown.js'
 import { cockpit } from './cockpit.js'
 import { makeRush } from './rush.js'
 import { point, route, curve } from './descent.js'
-import { clamp } from './race.js'
+import { clamp } from './utils.js'
 
 export async function createPorto(renderer) {
   const scene = new T.Scene()

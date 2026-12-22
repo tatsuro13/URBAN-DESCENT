@@ -132,15 +132,14 @@ export class Sound {
   update(r, brake) {
     if (!this.ctx) return
     const t = this.ctx.currentTime
-    const porto = r && 'stairs' in r
     const speed = r ? Math.min(1.12, r.v / 26) : 0,
       wheels = r?.air > 0 ? 0 : speed
     const set = (p, x) => p.setTargetAtTime(x, t, 0.12)
-    const swell = porto ? Math.sin(r.s * 0.35) * 0.07 + Math.sin(r.s * 0.93) * 0.04 : 0
-    const wall = porto ? Math.max(0, 1 - r.clearance / 0.55) : 0
-    set(this.wind.level, speed ** 2 * (porto ? 0.8 + swell + (r.flight ? 0.23 : 0) : 0.68))
-    set(this.wind.filter.frequency, 180 + speed * (porto ? 1390 + 495 * wall : 840))
-    set(this.reflections.level, porto ? wheels * (0.33 * wall + (r.enclosed ? 0.65 : 0)) : 0)
+    const swell = r ? Math.sin(r.s * 0.35) * 0.07 + Math.sin(r.s * 0.93) * 0.04 : 0
+    const wall = r ? Math.max(0, 1 - r.clearance / 0.55) : 0
+    set(this.wind.level, speed ** 2 * (0.8 + swell + (r?.flight ? 0.23 : 0)))
+    set(this.wind.filter.frequency, 180 + speed * (1390 + 495 * wall))
+    set(this.reflections.level, wheels * (0.33 * wall + (r?.enclosed ? 0.65 : 0)))
     set(this.reflections.filter.frequency, 124 + speed * 295)
     set(this.crowd.level, r?.passage ? (0.12 + swell) * Math.min(1, speed * 2) : 0)
     set(this.crowd.filter.frequency, 790 + swell * 980)
