@@ -1,10 +1,10 @@
 # Urban Descent
 
-A first-person downhill mountain bike game for the browser. Race the clock through Porto's old town.
+A first-person downhill mountain bike game for the browser. Race from Porto's old town, or from a mountain chapel in the Douro valley, down to the river.
 
 ![A rider descending a narrow stone staircase in Porto, seen from behind the handlebars](./docs/porto.jpg)
 
-[Watch the 16.8-second gameplay reel with sound effects](./docs/descent.mp4) · [Play offline](#play-offline) · [Deploy to Cloudflare](#deploy-to-cloudflare)
+[Watch the 25-second gameplay reel with sound effects](./docs/descent.mp4) · [Play offline](#play-offline) · [Deploy to Cloudflare](#deploy-to-cloudflare)
 
 ## Play offline
 
@@ -12,7 +12,9 @@ Download [Urban-Descent.html](./Urban-Descent.html) using **Download raw file** 
 
 The menus are in Japanese. Click **レース開始** (Start Race) or press **Enter** to start the time trial. Hold **↑** to pedal after the countdown.
 
-## Porto
+## Courses
+
+### Porto
 
 The 2.6 km course drops 650 m over 24 flights of stairs, three steel bridges, three tunnels, and eleven jumps. The final ramp at 2,430 m launches the rider across a 64 m gap above the Douro at sunset.
 
@@ -20,9 +22,30 @@ To try the last jump right away, select **区間練習 → ドウロ川越え** 
 
 The narrowest alley is 1.18 m wide. With an 86 cm handlebar, riding down the center leaves just 16 cm on either side. Use short steering inputs on the stairs. Line up early and pedal into the first jump at 110 m. You cannot steer in midair.
 
-- **BAM!** marks a glancing hit on the side where a grip clipped the wall. A harder hit shows **KRAK!**. You lose speed and the bike kicks away from that side.
-- **CRASH!** lets you restart at the last gate with a three-second penalty. Before the first gate, you return to the start.
-- The 25 timing gates compare your splits with your best run. A negative split means you are ahead. Cornering assist is on by default, and each assist setting has its own personal best.
+### Vale do Douro
+
+![Flying past an old white windmill above a sea of morning mist, handlebar and speed in view](./docs/valley-windmill.jpg)
+
+The 3.2 km course drops 694 m from a white chapel on a granite summit to a wooden pier on the river. It follows a ridge of old windmills, dives into a misty cork oak forest, jumps from terrace to terrace through golden vineyards, and squeezes through a schist village and its wine cellar. The last of its twelve jumps, at 2,790 m, clears a 52 m railway cutting while a train passes below.
+
+Practice starts are at 492 m (windmills), 1,360 m (three terrace jumps), 2,222 m (wine cellar) and 2,690 m (railway).
+
+## Modes
+
+**タイムアタック** (time trial) is a race against your best time. Each course is divided into sections with a target time. Meet a target and you win its tile. Tiles add up over several runs.
+
+**ナタ集め** (nata run) fills the same courses with pastéis de nata, the custard tarts of Portugal, in boxes of six. Rows on the ground show a good line, and some hang along the arc of a jump. Eat all six to complete a box. Runs are ranked by boxes, then natas, then time.
+
+Both modes keep separate records for each course and assist setting.
+
+![A row of custard tarts leading down the lane, with a partly filled box of six on screen](./docs/natas.jpg)
+
+![Water fanning out on both sides as the front wheel hits a puddle in a stone alley](./docs/splash.jpg)
+
+- Puddles from the last rain mirror the houses, lamps and sky. Riding through one throws up spray, but it never changes your speed or line.
+- **BAM!** marks a glancing hit on the side where a grip clipped the wall, and sparks fly from the grip. A harder hit shows **KRAK!**. You lose speed and the bike kicks away from that side.
+- **CRASH!** costs three seconds. After about a second you are back at the last gate, or at the start if you had not reached one, and the clock runs on.
+- The timing gates, 25 in Porto and 28 in the valley, compare your splits with your best run. A negative split means you are ahead. Cornering assist is on by default, and each assist setting has its own personal best.
 - For a close pass, ride within 14 cm of a wall at over 46.8 km/h without touching it. Each 20 m section can count once per run.
 
 ## Controls
@@ -33,7 +56,7 @@ The narrowest alley is 1.18 m wide. With an 86 cm handlebar, riding down the cen
 | Pedal | ↑ or W | Hold 加速 |
 | Brake | ↓, S or Space | Hold 減速 |
 | Jump | Automatic at ramps | Automatic at ramps |
-| Toggle camera motion | C | Camera button |
+| Toggle camera motion | C | Button with the shaking frame |
 | Toggle the map, instruments and route notes | H | Settings → 走行情報を表示 |
 | Pause | Esc or P | Pause button |
 | Restart | R | Pause → リトライ |
@@ -88,17 +111,20 @@ Open the URL printed by Vite. Add `?renderer=webgl` to the address to force the 
 
 | Command | Purpose |
 | --- | --- |
-| `npm test` | Test the route, physics, recovery, practice, camera, directions, lights, muting, and timing. |
+| `npm test` | Test both courses, physics, recovery, practice, sections, natas, records, puddles, spray, camera, directions, lights, muting, and timing. |
 | `npm run build` | Generate the static site in `dist/`. |
 | `npm run preview` | Serve the latest production build locally. |
 | `npm run standalone` | Rebuild `Urban-Descent.html` after changing the game. |
 
 ## How it works
 
+- [A course](./src/course.js) is built from a [plan](./src/courses/) of turns, widths, slopes, jumps, gates and natas. Physics, scenery and map all read the same path.
 - [The simulation](./src/descent.js) updates the bike at 120 steps per second. The physics are tuned for gameplay.
 - [Three.js rendering](./src/render.js) draws the city and bike with the WebGPU renderer and falls back to WebGL 2. If the GPU device is lost, the game returns to the title with a new canvas.
 - [The camera optics](./src/rush.js) run as one node pipeline: a depth-based motion blur that streaks nearby walls and keeps the distant city sharp, a glow around lamps and windows, the film grade, and dithering. WebGPU smooths edges with 4× multisampling. WebGL 2 multisamples only the handlebars and applies FXAA to the road.
-- [The cockpit](./src/cockpit.js) and [Porto camera](./src/porto-view.js) respond to steering, speed, and landings. The [rider pose](./src/ride.js) controls weight transfer, arm extension and fork compression. The [riverfront](./src/river.js) uses batched geometry and seeded terraces.
+- [Particles](./src/particles.js) for water, sparks and dust are moved by a compute shader, and [the emitter](./src/spray.js) decides how many each splash, scrape or landing throws. WebGL 2 runs the same code with a quarter of the particles.
+- [The puddles](./src/puddles.js) darken the paving. The optics pass then follows each reflected ray through the depth buffer to find what the water mirrors.
+- [The cockpit](./src/cockpit.js) and [camera](./src/view.js) respond to steering, speed, and landings. The [rider pose](./src/ride.js) controls weight transfer, arm extension and fork compression. [Porto](./src/oldtown.js), its [riverfront](./src/river.js) and [the valley](./src/valley.js) use batched geometry built in seeded blocks ahead of the rider.
 - [The instruments](./src/instruments.js) draw the live route from the same path used by the simulation. Route notes switch to a flight timer in midair.
 - [Web Audio](./src/audio.js) generates wind, freewheel, braking, and impact sounds. In midair the tires fall silent, and the wind continues until touchdown.
 - [The game loop](./src/main.js) handles input, timing, and saved records.
