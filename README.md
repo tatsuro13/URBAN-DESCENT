@@ -98,6 +98,15 @@ Cloudflare rebuilds the production site when you push to the production branch. 
 
 The [Workers configuration](./wrangler.jsonc) points to `./dist`. For details, see [Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/) and [static assets](https://developers.cloudflare.com/workers/static-assets/get-started/).
 
+## Sharing
+
+Social networks only show the preview picture when the page names it by its full address. Tell the build where the game is published, in one of two ways:
+
+- Set `homepage` in [package.json](./package.json), for example `"homepage": "https://your-game.pages.dev/"`.
+- Or set the build variable `SITE_URL` in Cloudflare. It overrides `homepage`.
+
+The build then writes the absolute picture address, `og:url` and the canonical link into the page. Without an address it leaves them out and prints a warning. The tags themselves are in [index.html](./index.html), and the picture is [og.jpg](./public/og.jpg) at 1200 × 630.
+
 ## Local development
 
 Use Node.js 24 and npm. Run these commands from the project root.
