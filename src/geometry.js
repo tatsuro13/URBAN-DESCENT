@@ -1,4 +1,4 @@
-import * as T from 'three'
+import * as T from 'three/webgpu'
 
 const box = new T.BoxGeometry()
 const ball = new T.SphereGeometry(1, 16, 12)

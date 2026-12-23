@@ -1,37 +1,57 @@
-import * as T from 'three'
+import * as T from 'three/webgpu'
 import { createPorto } from './porto-view.js'
-import { clamp } from './utils.js'
+import { clamp, forceWebGL } from './utils.js'
 
-export async function createRenderer(canvas) {
-  const context = canvas.getContext('webgl2', {
-    antialias: true,
+// WebGPU first. Without an adapter, Three.js runs the same node materials and
+// effects on its WebGL 2 backend. Add ?renderer=webgl to force the fallback.
+export async function createRenderer(canvas, { onLost } = {}) {
+  const renderer = new T.WebGPURenderer({
+    canvas,
     alpha: false,
+    // MSAA belongs to the scene passes. The final full-screen copy needs none.
+    antialias: false,
     powerPreference: 'high-performance',
+    forceWebGL: forceWebGL(),
   })
-  if (!context) throw Error('WebGL2')
-  const renderer = new T.WebGLRenderer({ canvas, context, antialias: true })
+  try {
+    await renderer.init()
+  } catch (e) {
+    console.error(e)
+    throw Error('GPU')
+  }
+  // The cockpit pass is laid over the road through its alpha channel.
+  renderer.setClearColor(0x000000, 0)
   renderer.shadowMap.type = T.PCFShadowMap
+  const lost = renderer.onDeviceLost
+  renderer.onDeviceLost = (info) => {
+    lost.call(renderer, info)
+    onLost?.(info)
+  }
   let mode = '',
     width = 0,
     height = 0,
     dpr = 1,
-    slow = 0
+    slow = 0,
+    lean = false
   function resize(quality, dt) {
     const w = canvas.clientWidth || innerWidth,
       h = canvas.clientHeight || innerHeight
     if (mode !== quality || w !== width || h !== height) {
       mode = quality
       slow = 0
+      lean = false
       dpr =
         quality === 'low'
           ? 0.78
           : Math.min(devicePixelRatio, Math.sqrt((quality === 'high' ? 4200000 : 2200000) / (w * h)), 2)
       renderer.shadowMap.enabled = quality !== 'low'
     } else if (mode === 'auto' && dt > 0) {
+      // Shed resolution first, then shadows, then the post effects.
       slow = clamp(slow + (dt > 0.039 ? 1 : -0.45), 0, 22)
       if (slow >= 22) {
         if (dpr > 0.78) dpr = Math.max(0.7, dpr * 0.78)
-        else renderer.shadowMap.enabled = false
+        else if (renderer.shadowMap.enabled) renderer.shadowMap.enabled = false
+        else lean = true
         slow = 0
       }
     }
@@ -43,8 +63,15 @@ export async function createRenderer(canvas) {
   }
 
   const draw = await createPorto(renderer)
-  return (race, options, dt = 0) => {
+  const frame = (race, options, dt = 0) => {
     resize(options.quality, dt)
-    draw(race, options, width, height)
+    draw(race, lean ? { ...options, lean } : options, width, height)
   }
+  frame.backend = renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL 2'
+  // Effect passes render once per animation frame, so the game loop runs on
+  // the renderer's own frame clock.
+  frame.loop = (callback) => renderer.setAnimationLoop(callback)
+  // Stops the renderer's frame clock and frees what the lost device still holds.
+  frame.dispose = () => renderer.dispose().catch(() => {})
+  return frame
 }

@@ -37,9 +37,10 @@ test('the stopwatch rounds to milliseconds and carries over to the next minute',
   assert.equal(formatTime(83.907), '01:23.907')
 })
 
-test('Porto route has continuous walls, 24 flights of stairs and ten clear takeoffs', () => {
-  assert.equal(drop, 551)
-  assert.equal(finishLine, 2400)
+test('Porto route has continuous walls, 24 flights of stairs and eleven clear takeoffs', () => {
+  assert.equal(drop, 650)
+  assert.equal(finishLine, 2600)
+  assert.equal(jumps.length, 11)
   let flights = 0
   for (let i = 1; i <= finishLine * 10; i++) {
     const s = i / 10,
@@ -65,9 +66,9 @@ test('steering follows a clean line through the alleys and records the finish on
   run(race)
   assert.equal(race.failure, '')
   assert.equal(race.player.s, finishLine)
-  assert.equal(race.jumps, 10)
+  assert.equal(race.jumps, jumps.length)
   assert.equal(race.splits.length, gates.length)
-  assert.equal(events.filter((e) => e === 'land').length, 10)
+  assert.equal(events.filter((e) => e === 'land').length, jumps.length)
   assert.ok(events.includes('pass'))
   assert.equal(events.includes('bump'), false)
   assert.ok(race.maxSpeed * 3.6 > 100)
@@ -134,7 +135,7 @@ test('manual steering avoids a high-speed impact and completes the course', () =
   run(race, (r) => line(r, true))
   assert.equal(race.player.s, finishLine)
   assert.equal(race.falls, 0)
-  assert.equal(race.jumps, 10)
+  assert.equal(race.jumps, jumps.length)
 })
 
 test('braking and steering while airborne cannot redirect the jump', () => {
@@ -163,7 +164,7 @@ test('tightest stairwells leave just 16 cm per grip and reach a 64% grade', () =
   assert.ok(steep > 0.63 && steep <= 0.641)
 })
 
-test('short ballistic jumps use ramp speed, rebound on landing and settle promptly', () => {
+test('ballistic jumps use ramp speed, rebound on landing and settle promptly', () => {
   let start,
     peak,
     count = 0,
@@ -178,8 +179,18 @@ test('short ballistic jumps use ramp speed, rebound on landing and settle prompt
     if (event === 'land') {
       count++
       const airtime = race.time - start.t
-      assert.ok(airtime > 0.45 && airtime < 1.06)
-      assert.ok(peak > 0.05 && peak < 0.55)
+      if (p.launch === jumps.at(-1)) {
+        assert.ok(airtime > 4 && airtime < 4.5)
+        assert.ok(peak > 3 && peak < 4)
+        assert.ok(p.v * 3.6 > 130)
+      } else if (p.launch.gap >= 17) {
+        assert.ok(airtime > 1.25 && airtime < 1.9)
+        assert.ok(peak > 0.5 && peak < 1.1)
+      } else {
+        assert.ok(airtime > 0.45 && airtime < 1.06)
+        assert.ok(peak > 0.05 && peak < 0.55)
+      }
+      assert.ok(Math.abs(p.flightTime - airtime) < dt)
       assert.ok(p.forkRate > 0)
       landed = race.time
     }
@@ -194,7 +205,7 @@ test('short ballistic jumps use ramp speed, rebound on landing and settle prompt
     assert.ok(Math.abs(prev - p.lookPitch) < 0.045)
     prev = p.lookPitch
   }
-  assert.equal(count, 10)
+  assert.equal(count, jumps.length)
   assert.ok(stroke > 0.06 && stroke <= 0.16)
   assert.equal(race.player.s, finishLine)
 })
@@ -220,4 +231,21 @@ test('late steering produces a sided impact, speed loss and a limited rate of re
   }
   assert.ok(contacts > 0)
   assert.equal(race.failure, '')
+})
+
+test('practice uses real gate indices and recovery never returns to an earlier section', () => {
+  assert.throws(() => new Descent(undefined, true, 117), RangeError)
+  for (const gate of [72, 478, 742, 2378]) {
+    const race = new Descent(undefined, true, gate)
+    assert.equal(race.player.s, gate)
+    assert.equal(race.firstGate, gates.indexOf(gate) + 1)
+    assert.equal(race.splits.length, 0)
+    race.fail('復帰')
+    race.recover()
+    assert.equal(race.player.s, gate)
+    run(race, () => ({ pedal: true }))
+    assert.equal(race.player.s, finishLine)
+    assert.equal(race.splits.length, gates.length - race.firstGate)
+    assert.ok(race.longestAir > 4 && race.longestAir < 4.4)
+  }
 })

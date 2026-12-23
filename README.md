@@ -4,23 +4,25 @@ A first-person downhill mountain bike game for the browser. Race the clock throu
 
 ![A rider descending a narrow stone staircase in Porto, seen from behind the handlebars](./docs/porto.jpg)
 
-[Watch 10 seconds of gameplay with sound](./docs/descent.mp4) · [Play offline](#play-offline) · [Deploy to Cloudflare](#deploy-to-cloudflare)
+[Watch the 16.8-second gameplay reel with sound effects](./docs/descent.mp4) · [Play offline](#play-offline) · [Deploy to Cloudflare](#deploy-to-cloudflare)
 
 ## Play offline
 
-Download [Urban-Descent.html](./Urban-Descent.html) using **Download raw file** on GitHub. Open the saved file in a browser with WebGL 2 support. The file includes the game, artwork, and fonts, so you can play without a server or internet connection.
+Download [Urban-Descent.html](./Urban-Descent.html) using **Download raw file** on GitHub. Open the saved file in a browser with WebGPU or WebGL 2. The game uses WebGPU when the browser offers it and falls back to WebGL 2 otherwise. The file includes the game, artwork, and fonts, so you can play without a server or internet connection.
 
 The menus are in Japanese. Click **レース開始** (Start Race) or press **Enter** to start the time trial. Hold **↑** to pedal after the countdown.
 
 ## Porto
 
-The 2.4 km course drops 551 m over 24 flights of stairs, three bridges, and ten jumps.
+The 2.6 km course drops 650 m over 24 flights of stairs, three steel bridges, three tunnels, and eleven jumps. The final ramp at 2,430 m launches the rider across a 64 m gap above the Douro at sunset.
 
-The narrowest alley is 1.18 m wide. With an 86 cm handlebar, riding down the center leaves just 16 cm on either side. Use short steering inputs on the stairs. Line up early and pedal into the first jump at 112 m. You cannot steer in midair.
+To try the last jump right away, select **区間練習 → ドウロ川越え** and hold **↑** through takeoff. The start at 2,378 m gives you a flying entry. Practice runs continue to the finish, and their times do not affect your personal best. The other practice starts are at 72 m, 478 m, and 742 m.
 
-- **BAM!** means a grip clipped a wall. You lose speed and the bike kicks away from that side.
+The narrowest alley is 1.18 m wide. With an 86 cm handlebar, riding down the center leaves just 16 cm on either side. Use short steering inputs on the stairs. Line up early and pedal into the first jump at 110 m. You cannot steer in midair.
+
+- **BAM!** marks a glancing hit on the side where a grip clipped the wall. A harder hit shows **KRAK!**. You lose speed and the bike kicks away from that side.
 - **CRASH!** lets you restart at the last gate with a three-second penalty. Before the first gate, you return to the start.
-- The 24 timing gates compare your splits with your best run. A negative split means you are ahead. Cornering assist is on by default, and each assist setting has its own personal best.
+- The 25 timing gates compare your splits with your best run. A negative split means you are ahead. Cornering assist is on by default, and each assist setting has its own personal best.
 - For a close pass, ride within 14 cm of a wall at over 46.8 km/h without touching it. Each 20 m section can count once per run.
 
 ## Controls
@@ -32,11 +34,13 @@ The narrowest alley is 1.18 m wide. With an 86 cm handlebar, riding down the cen
 | Brake | ↓, S or Space | Hold 減速 |
 | Jump | Automatic at ramps | Automatic at ramps |
 | Toggle camera motion | C | Camera button |
-| Show or hide the timing display | H | Settings → タイムと速度を表示 |
+| Toggle the map, instruments and route notes | H | Settings → 走行情報を表示 |
 | Pause | Esc or P | Pause button |
 | Restart | R | Pause → リトライ |
 
-The gear button opens settings. Choose **グラフィック → 軽量** for lower graphics quality, or turn off **カメラの揺れ** to reduce camera motion. Settings and personal bests stay in the browser. The offline file and each hosted address keep separate records.
+The gear button opens settings. Choose **グラフィック → 軽量** for lower graphics quality, or turn off **カメラの揺れ** to reduce camera motion. The camera also starts in reduced-motion mode when your system requests it. Use the speaker button or **効果音** in settings to turn all sound effects on or off. **描画方式** in settings shows whether the game is drawing with WebGPU or WebGL 2.
+
+Settings and personal bests stay in the browser. Records for the former 2.4 km course are preserved separately from the new times. The offline file and each hosted address keep separate records.
 
 ## Deploy to Cloudflare
 
@@ -80,11 +84,11 @@ npm ci
 npm run dev
 ```
 
-Open the URL printed by Vite. Keep the terminal running while you play. The development URL only works on your machine while the server is running. Share the Cloudflare URL with other players.
+Open the URL printed by Vite. Add `?renderer=webgl` to the address to force the WebGL 2 fallback. Keep the terminal running while you play. The development URL only works on your machine while the server is running. Share the Cloudflare URL with other players.
 
 | Command | Purpose |
 | --- | --- |
-| `npm test` | Test steering, jumps, collisions, recovery, timing, and race results. |
+| `npm test` | Test the route, physics, recovery, practice, camera, directions, lights, muting, and timing. |
 | `npm run build` | Generate the static site in `dist/`. |
 | `npm run preview` | Serve the latest production build locally. |
 | `npm run standalone` | Rebuild `Urban-Descent.html` after changing the game. |
@@ -92,7 +96,11 @@ Open the URL printed by Vite. Keep the terminal running while you play. The deve
 ## How it works
 
 - [The simulation](./src/descent.js) updates the bike at 120 steps per second. The physics are tuned for gameplay.
-- [Three.js rendering](./src/render.js) draws the city and bike. [The cockpit](./src/cockpit.js) and [Porto camera](./src/porto-view.js) respond to steering, speed, and landings.
-- [Web Audio](./src/audio.js) generates wind, freewheel, braking, and impact sounds. [The game loop](./src/main.js) handles input, timing, and saved records.
+- [Three.js rendering](./src/render.js) draws the city and bike with the WebGPU renderer and falls back to WebGL 2. If the GPU device is lost, the game returns to the title with a new canvas.
+- [The camera optics](./src/rush.js) run as one node pipeline: a depth-based motion blur that streaks nearby walls and keeps the distant city sharp, a glow around lamps and windows, the film grade, and dithering. WebGPU smooths edges with 4× multisampling. WebGL 2 multisamples only the handlebars and applies FXAA to the road.
+- [The cockpit](./src/cockpit.js) and [Porto camera](./src/porto-view.js) respond to steering, speed, and landings. The [rider pose](./src/ride.js) controls weight transfer, arm extension and fork compression. The [riverfront](./src/river.js) uses batched geometry and seeded terraces.
+- [The instruments](./src/instruments.js) draw the live route from the same path used by the simulation. Route notes switch to a flight timer in midair.
+- [Web Audio](./src/audio.js) generates wind, freewheel, braking, and impact sounds. In midair the tires fall silent, and the wind continues until touchdown.
+- [The game loop](./src/main.js) handles input, timing, and saved records.
 
 [Artwork and generation prompts](./ART.md) · [Third-party licenses](./public/licenses.txt) · [Test notes and limitations in Japanese](./docs/verification.md)

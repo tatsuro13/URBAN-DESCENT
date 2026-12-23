@@ -1,6 +1,20 @@
-import * as T from 'three'
+import * as T from 'three/webgpu'
 import { Batch, paint } from './geometry.js'
-import { route, point, stair, wood, plaza, gapAt, bridge, tunnel, finishLine, gates } from './descent.js'
+import { estuary } from './river.js'
+import { glows } from './rush.js'
+import {
+  route,
+  point,
+  stair,
+  wood,
+  plaza,
+  gapAt,
+  bridge,
+  river,
+  tunnel,
+  finishLine,
+  gates,
+} from './descent.js'
 import port from './art/port.webp'
 import houses from './art/houses.webp'
 import stone from './art/stone.webp'
@@ -21,6 +35,7 @@ const viewSide = (s, k) =>
   (k === -1 && s >= 144 && s < 164) ||
   (k === 1 && s >= 286 && s < 310) ||
   bridge(s) ||
+  river(s) ||
   (k === 1 &&
     ((s >= 458 && s < 516) ||
       (s >= 606 && s < 648) ||
@@ -93,7 +108,13 @@ function signs() {
       ctx.font = 'italic 900 ' + size + 'px Barlow, sans-serif'
       ctx.fillText(word, 512, y + 128 + size * 0.35)
     }
-    strip(0, '#1c2529', '#fff8e9', 'URBAN DESCENT', 105)
+    strip(0, '#181c1c', '#fff8e9', 'URBAN DESCENT', 105)
+    strip(256, '#ff521c', '#151719', 'PORTO     /     DH', 108)
+    for (let i = 0; i < 3; i++) {
+      ctx.fillStyle = '#ff541b'
+      ctx.fillRect(0, i * 256, w, 9)
+      ctx.fillRect(0, i * 256 + 247, w, 9)
+    }
     strip(512, '#fff7e6', '#20282c', 'PORTO    /    DH', 116)
     strip(768, '#141a1c', '#fff7e6', 'FINISH', 177)
     for (let j = 0; j < 4; j++)
@@ -125,7 +146,7 @@ function pavement(b, s, t, step) {
       point(s, r * w),
       c,
       d,
-      smooth(tint[i], tint[i + 1]),
+      river(s) && s > 2493 ? 0x827770 : smooth(tint[i], tint[i + 1]),
       (l + 1) * 0.5 * 1.3,
       s / scale,
       (r + 1) * 0.5 * 1.3,
@@ -138,6 +159,17 @@ function pavement(b, s, t, step) {
       d = point(t, v, cut + 0.004)
     b.light.quad(point(t - 0.04, -v, cut - 0.011), point(t - 0.04, v, cut - 0.011), d, a, 0xd1c5b0)
   }
+  if (river(s) && s > 2493) {
+    for (const k of [-1, 1]) {
+      b.solid.quad(
+        edge(s, k, -0.62, 0.019),
+        edge(s, k, 0, 0.018),
+        edge(t, k, 0, 0.018),
+        edge(t, k, -0.62, 0.019),
+        s % 2 === 0 ? dark : flame,
+      )
+    }
+  }
   if (board) {
     for (const k of [-1, 1]) {
       b.light.quad(
@@ -148,7 +180,7 @@ function pavement(b, s, t, step) {
         flame,
       )
     }
-    if (s % 2 === 0 && s > 0 && !bridge(s)) {
+    if (s % 2 === 0 && s > 0 && !bridge(s) && (!river(s) || (s > 2418 && s < 2501))) {
       for (const k of [-1, 1]) {
         b.light.quad(
           point(s, k * 0.51, 0.021),
@@ -177,7 +209,7 @@ function railing(b, s, k) {
   const a = edge(s, k),
     d = edge(s + 1, k)
   const high = s < 16 ? 1.04 : 0.91
-  const type = s < 16 || plaza(s) || bridge(s)
+  const type = s < 16 || plaza(s) || bridge(s) || river(s)
   const h = type ? 0.95 : 0.68
   const low = type ? -0.13 : -2.2
   if (!type) {
@@ -190,6 +222,17 @@ function railing(b, s, k) {
     for (let j = 1; j < 7; j++) {
       const p = mix(a, d, j / 7)
       b.solid.rod(p, lift(p, high), 0.009, iron)
+    }
+    if (river(s)) {
+      if (s % 4 === 0) {
+        b.glow.rod(lift(a, 0.24), lift(a, 0.93), 0.052, 0xff6616)
+        if (s > 2494 && s < 2530) {
+          b.solid.rod(a, lift(a, 4.8), 0.055, dark)
+          const x = edge(s, k, 1.05)
+          b.print.quad(lift(a, 1.2), lift(a, 4.8), lift(x, 4.8), lift(x, 1.2), 0xffffff, 0, 0.254, 1, 0.496)
+        }
+      }
+      return
     }
     if (bridge(s)) return
     const outside = -k
@@ -247,6 +290,20 @@ function retaining(b, s, k) {
     edge(s, k, -0.035, h),
     0xa49781,
   )
+  if (plaster) {
+    // Small blue and white ceramic squares along the plaster walls.
+    b.tile.quad(
+      edge(s, k, -0.015, 0.87),
+      edge(s + 1, k, -0.015, 0.87),
+      edge(s + 1, k, -0.015, 1.06),
+      edge(s, k, -0.015, 1.06),
+      ivory,
+      0,
+      0,
+      5,
+      1,
+    )
+  }
   if (plaster)
     b.stone.quad(
       lift(a, -0.075),
@@ -262,7 +319,8 @@ function retaining(b, s, k) {
 }
 function house(b, s, t, k, offset, height, index, random) {
   // Keep the facades vertical while their foundations step down with the hill.
-  const base = route(t).y - 0.29
+  const gap = gapAt(s)
+  const base = gap && gap.gap > 15 ? route(gap.lip + gap.gap).y - 12.5 : route(t).y - 0.29
   const a = edge(s, k, offset),
     d = edge(t, k, offset)
   const pos = (u, h, dx = 0) => {
@@ -277,17 +335,21 @@ function house(b, s, t, k, offset, height, index, random) {
     // Keep neighbouring buildings from leaving gaps on the outside of curves.
     const start = pos(u, 0),
       end = pos(u, 0, 5)
-    b.plaster.quad(
-      start,
-      end,
-      lift(end, height),
-      lift(start, height),
-      index === 2 ? 0xf3b5a2 : 0xeee8d1,
-      0,
-      0,
-      1.4,
-      3,
-    )
+    if (offset > 1 || (u === 0 && s % 8 === 0)) {
+      const side = 0.002 + ((index + 1) % 4) * 0.25
+      b.house.quad(start, end, lift(end, height), lift(start, height), tone, side, 0.002, side + 0.246, 0.998)
+    } else
+      b.plaster.quad(
+        start,
+        end,
+        lift(end, height),
+        lift(start, height),
+        index === 2 ? 0xf3b5a2 : 0xeee8d1,
+        0,
+        0,
+        1.4,
+        3,
+      )
   }
   const ledge = (h, depth, thickness, c) => {
     b.solid.quad(pos(0, h, -depth), pos(1, h, -depth), pos(1, h, 0), pos(0, h, 0), c)
@@ -315,6 +377,14 @@ function house(b, s, t, k, offset, height, index, random) {
     ledge(h, 0.4, 0.075, 0xc5b9a4)
     b.solid.rod(pos(0, h + 0.76, -0.4), pos(1, h + 0.76, -0.4), 0.027, dark)
     for (let i = 0; i <= 22; i++) b.solid.rod(pos(i / 22, h, -0.4), pos(i / 22, h + 0.76, -0.4), 0.014, dark)
+  }
+  if (index !== 1 && offset > 1) {
+    const sill = height * 0.58
+    for (const u of [0, 1]) {
+      const p = pos(u, sill, 1.4),
+        q = pos(u, sill, 3.5)
+      b.tile.quad(p, q, lift(q, 1.7), lift(p, 1.7), ivory, 0, 0, 9, 7)
+    }
   }
   const ridge = height + 1.43
   for (const [from, to] of [
@@ -529,8 +599,20 @@ function section(scene, materials, start, random) {
       continue
     }
     if (bridge(s) && s % 4 === 0) steelwork(b, s)
+    if (river(s)) {
+      if (!jump)
+        for (const k of [-1, 1]) {
+          railing(b, s, k)
+          if (s % 6 === 0) {
+            const base = edge(s, k, 0.13)
+            b.solid.rod(base, lift(base, route(finishLine).y - base[1] - 6), 0.16, iron)
+            b.solid.rod(lift(base, -7), point(s, 0, -0.4), 0.12, dark)
+          }
+        }
+      if (!gates.includes(s)) continue
+    }
     if (plaza(s)) {
-      const lower = jump ? route(jump.lip + jump.gap).y - 3.4 : undefined
+      const lower = jump ? route(jump.lip + jump.gap).y - (jump.gap > 15 ? 12 : 3.4) : undefined
       for (const k of [-1, 1]) {
         const at = (t, x) => {
           const q = edge(t, k, x, -0.045)
@@ -560,40 +642,44 @@ function section(scene, materials, start, random) {
           )
       }
     }
-    for (const k of [-1, 1]) {
-      if (!plaza(s) && !bridge(s)) roadside(b, s, k)
-      if (!jump) {
-        if (plaza(s) || openView(s, k)) railing(b, s, k)
-        if (wall(s, k)) retaining(b, s, k)
-        if (step && !openView(s, k) && !wall(s, k)) {
-          b.solid.rod(edge(s, k, 0.031, 0.83), edge(s + 1, k, 0.031, 0.83), 0.031, iron)
-          b.solid.rod(edge(s, k, 0.031, 0.83), edge(s, k, 0.031), 0.021, iron)
+    if (!river(s))
+      for (const k of [-1, 1]) {
+        if (!plaza(s) && !bridge(s)) roadside(b, s, k)
+        if (!jump) {
+          if (plaza(s) || openView(s, k)) railing(b, s, k)
+          if (wall(s, k)) retaining(b, s, k)
+          if (step && !openView(s, k) && !wall(s, k)) {
+            b.solid.rod(edge(s, k, 0.031, 0.83), edge(s + 1, k, 0.031, 0.83), 0.031, iron)
+            b.solid.rod(edge(s, k, 0.031, 0.83), edge(s, k, 0.031), 0.021, iron)
+          }
         }
-      }
-      if (plaza(s) && !jump && s % 3 === 0 && !gapAt(s + 2) && plaza(s + 2)) {
-        spectators(b, s, k, random)
-      }
-      if (s % 4 === 0 && !bridge(s)) {
-        if (plaza(s) && !openView(s, k) && !jump && s >= 880 && s < 1510 && plaza(s + 3) && !gapAt(s + 3))
-          canopy(b, s, k)
-        const high = plaza(s) ? 5.85 : wall(s, k) ? 0.55 : 0.16
-        const t = s + 4
-        if (!openView(s, k)) house(b, s, t, k, high, 8.55 + random() * 4.6, Math.floor(random() * 4), random)
-        else if (s >= 4 && s < 16)
-          house(b, s, t, k, 6.8, 4.54 + random() * 2, Math.floor(random() * 4), random)
-        if ((wall(s, k) || plaza(s) || openView(s, k)) && s % 12 === 0) {
-          const tree = edge(s, k, plaza(s) || s === 0 ? 4.7 : 2.5, openView(s, k) ? -4.5 : 0)
-          const size = 5.5 + random() * 5
-          for (const angle of [0.32, 1.8]) {
-            const r = size * 0.33
-            const left = tree.map((v, i) => v + [-r * Math.cos(angle), 0, -r * Math.sin(angle)][i])
-            const right = mix(left, tree, 2)
-            b.tree.quad(left, right, lift(right, size), lift(left, size))
+        if (plaza(s) && !jump && s % 3 === 0 && !gapAt(s + 2) && plaza(s + 2)) {
+          spectators(b, s, k, random)
+        }
+        if (s % 4 === 0 && !bridge(s)) {
+          if (plaza(s) && !openView(s, k) && !jump && s >= 880 && s < 1510 && plaza(s + 3) && !gapAt(s + 3))
+            canopy(b, s, k)
+          const high = plaza(s) ? 5.85 : wall(s, k) ? 0.55 : 0.16
+          const t = s + 4
+          if (jump && jump.gap > 15) {
+            house(b, s, t, k, 5.3, 14 + random() * 3, Math.floor(random() * 4), random)
+          } else if (!openView(s, k))
+            house(b, s, t, k, high, 8.55 + random() * 4.6, Math.floor(random() * 4), random)
+          else if (s >= 4 && s < 12)
+            house(b, s, t, k, 6.8, 4.54 + random() * 2, Math.floor(random() * 4), random)
+          if (!jump && (wall(s, k) || plaza(s) || openView(s, k)) && s % 12 === 0 && !gapAt(s + 2)) {
+            const tree = edge(s, k, plaza(s) || s === 0 ? 4.7 : 2.5, openView(s, k) ? -4.5 : 0)
+            const size = 5.5 + random() * 5
+            for (const angle of [0.32, 1.8]) {
+              const r = size * 0.33
+              const left = tree.map((v, i) => v + [-r * Math.cos(angle), 0, -r * Math.sin(angle)][i])
+              const right = mix(left, tree, 2)
+              b.tree.quad(left, right, lift(right, size), lift(left, size))
+            }
           }
         }
       }
-    }
-    if (!jump && s >= 12 && s % 16 === 0 && !wood(s)) festival(b, s)
+    if (!jump && ((s >= 12 && s % 16 === 0 && !wood(s)) || s === 7 || s === 13)) festival(b, s)
     if (portal(s)) arch(b, s)
     if (gates.includes(s) || s === finishLine) {
       for (const k of [-1, 1]) {
@@ -660,10 +746,32 @@ export async function oldtown(scene) {
     map.wrapS = map.wrapT = T.MirroredRepeatWrapping
     return lit(map)
   }
+  const azulejo = paint(128, 128, (c) => {
+    c.fillStyle = '#163c78'
+    c.fillRect(0, 0, 128, 128)
+    c.fillStyle = '#fbf4d9'
+    c.fillRect(4, 4, 120, 120)
+    c.translate(64, 64)
+    for (let i = 0; i < 4; i++) {
+      c.rotate(Math.PI / 2)
+      c.fillStyle = '#2c65a2'
+      c.beginPath()
+      c.moveTo(0, 0)
+      c.bezierCurveTo(-35, -36, 2, -62, 0, -57)
+      c.bezierCurveTo(18, -42, 31, -29, 0, 0)
+      c.fill()
+      c.fillStyle = '#183877'
+      c.fillRect(28, 28, 22, 22)
+    }
+    c.fillStyle = '#ffa025'
+    c.fillRect(-11, -11, 22, 22)
+  })
+  azulejo.wrapS = azulejo.wrapT = T.RepeatWrapping
   const banners = signs()
   const mats = {
-    glow: new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide }),
+    glow: glows(new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })),
     solid: lit(),
+    tile: lit(azulejo),
     light: lit(),
     cobble: tile(0, 0),
     stone: tile(1, 0),
@@ -673,6 +781,24 @@ export async function oldtown(scene) {
     tree: cutout(foliage),
     people: cutout(crowd),
     print: lit(banners),
+  }
+  // Surface relief comes from the same texels as the paving and granite.
+  for (const [key, relief] of [
+    ['cobble', 0.034],
+    ['stone', 0.043],
+    ['pine', 0.009],
+  ]) {
+    const { map } = mats[key]
+    mats[key].dispose()
+    mats[key] = new T.MeshPhongMaterial({
+      map,
+      bumpMap: map,
+      bumpScale: relief,
+      vertexColors: true,
+      side: T.DoubleSide,
+      specular: 0x282425,
+      shininess: 18,
+    })
   }
   atlas.dispose()
   const sky = new Batch()
@@ -684,6 +810,8 @@ export async function oldtown(scene) {
     ]
     const u = j / 160,
       v = (j + 1) / 160
+    sky.quad(at(u, 213), at(v, 213), [0, 360, 0], [0, 360, 0], 0xffffff, u, 1, v, 1)
+    sky.quad(at(u, -261), at(v, -261), [0, -360, 0], [0, -360, 0], 0xada592, u, 0, v, 0)
     sky.quad(at(u, -261), at(v, -261), at(v, 213), at(u, 213), 0xffffff, u, 0, v, 1)
   }
   const horizon = sky.mesh(
@@ -694,9 +822,17 @@ export async function oldtown(scene) {
   )
   horizon.renderOrder = -100
   // Keep a rolling window of blocks. Scenery is seeded by distance so that
-  // a recovery recreates exactly the same buildings without keeping 2.4 km in memory.
+  // a recovery recreates exactly the same buildings without keeping the entire course in memory.
   const sections = new Map()
-  return (camera, distance) => {
+  let valley
+  const noon = new T.Color(0xfafaff)
+  const evening = new T.Color(0xffb293)
+  return (camera, distance, { dusk }) => {
+    horizon.material.color.copy(noon).lerp(evening, dusk)
+    mats.people.color.copy(horizon.material.color)
+    mats.tree.color.copy(horizon.material.color)
+    if (distance > 2190 && !valley) valley = estuary(scene, mats)
+    if (valley) valley.visible = distance > 2280
     horizon.position.copy(camera.position)
     const first = Math.max(0, Math.floor((distance - 22) / 40) * 40)
     const last = Math.min(finishLine, Math.floor((distance + 192) / 40) * 40)
@@ -712,7 +848,7 @@ export async function oldtown(scene) {
         const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
         sections.set(s, section(scene, mats, s, random))
       }
-      sections.get(s).visible = s <= distance + 151
+      sections.get(s).visible = s <= distance + (distance > 2320 ? 188 : 151)
     }
   }
 }

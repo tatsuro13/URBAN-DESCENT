@@ -97,7 +97,16 @@ export class Sound {
     this.thud.level.cancelScheduledValues(t)
     this.thud.level.setValueAtTime(strength, t)
     this.thud.level.exponentialRampToValueAtTime(0.001, t + 0.27)
-    this.tone(76, 0.18, strength * 0.09)
+    const bass = this.ctx.createOscillator()
+    const gain = this.ctx.createGain()
+    bass.frequency.setValueAtTime(114, t)
+    bass.frequency.exponentialRampToValueAtTime(38, t + 0.21)
+    gain.gain.setValueAtTime(0.001, t)
+    gain.gain.exponentialRampToValueAtTime(0.21 * strength, t + 0.009)
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.35)
+    bass.connect(gain).connect(this.out)
+    bass.start(t)
+    bass.stop(t + 0.36)
   }
   strike(side, strength, hard) {
     if (!this.ctx || !this.enabled) return
@@ -133,12 +142,13 @@ export class Sound {
     if (!this.ctx) return
     const t = this.ctx.currentTime
     const speed = r ? Math.min(1.12, r.v / 26) : 0,
-      wheels = r?.air > 0 ? 0 : speed
+      wheels = r?.flight ? 0 : speed
     const set = (p, x) => p.setTargetAtTime(x, t, 0.12)
+    const air = r?.flight
     const swell = r ? Math.sin(r.s * 0.35) * 0.07 + Math.sin(r.s * 0.93) * 0.04 : 0
     const wall = r ? Math.max(0, 1 - r.clearance / 0.55) : 0
-    set(this.wind.level, speed ** 2 * (0.8 + swell + (r?.flight ? 0.23 : 0)))
-    set(this.wind.filter.frequency, 180 + speed * (1390 + 495 * wall))
+    set(this.wind.level, speed ** 2 * (0.63 + swell + (air ? 0.05 : 0)))
+    set(this.wind.filter.frequency, 180 + speed * (air ? 715 : 1290 + 495 * wall))
     set(this.reflections.level, wheels * (0.33 * wall + (r?.enclosed ? 0.65 : 0)))
     set(this.reflections.filter.frequency, 124 + speed * 295)
     set(this.crowd.level, r?.passage ? (0.12 + swell) * Math.min(1, speed * 2) : 0)
@@ -147,7 +157,7 @@ export class Sound {
     set(this.wheel.filter.frequency, 66 + speed * 215)
     set(this.skid.level, brake ? wheels * 0.31 : 0)
     set(this.chain.playbackRate, 0.4 + speed * 4)
-    set(this.ratchet.level, r?.pedal ? 0.035 * speed : 0.28 * speed)
+    set(this.ratchet.level, r?.pedal ? 0.035 * wheels : 0.28 * wheels)
     set(this.stairs.playbackRate, Math.max(0.48, (r?.v || 0) / 10))
     this.rumble.gain.setTargetAtTime(r?.stairs ? wheels * 0.31 : 0, t, 0.024)
   }

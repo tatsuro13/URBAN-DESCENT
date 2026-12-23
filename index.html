@@ -76,13 +76,22 @@
         <circle cx="19" cy="5.5" r="2.5" />
         <path d="M7.5 18.5H17a3.25 3.25 0 0 0 0-6.5H7a3.25 3.25 0 0 1 0-6.5h9.5" />
       </symbol>
+      <symbol id="bend" viewBox="0 0 24 24">
+        <path d="M4 21v-6a7 7 0 0 1 7-7h9m-5-5 5 5-5 5" stroke-width="3" />
+      </symbol>
+      <symbol id="jump" viewBox="0 0 24 24">
+        <path d="m2 18 8-5v5zM19 18h3M9 10c4-6 9-5 12-1m-4 1 4-1-1-4" />
+      </symbol>
+      <symbol id="tunnel" viewBox="0 0 24 24">
+        <path d="M2 20V12a10 10 0 0 1 20 0v8h-4v-8a6 6 0 0 0-12 0v8zM10 21l1-7m3 7-1-7" />
+      </symbol>
     </svg>
     <div id="game" data-state="home">
       <header>
         <div class="brand"><img src="./mark.svg" width="54" height="36" alt="" />DOWNHILL <b>MTB</b></div>
         <div class="tools" role="group" aria-label="ゲーム設定と表示">
-          <button class="icon" id="sound" aria-label="サウンド" title="サウンド" aria-pressed="true">
-            <svg><use href="#audio" /></svg>
+          <button class="icon" id="sound" aria-label="効果音" title="効果音" aria-pressed="true">
+            <svg aria-hidden="true"><use href="#audio" /></svg>
           </button>
           <button class="icon" id="settings" aria-label="設定" title="設定">
             <svg><use href="#gear" /></svg>
@@ -102,18 +111,20 @@
         <section id="home" class="hero" data-enter aria-label="タイトル">
           <img class="cover" src="./drop.webp" alt="" fetchpriority="high" />
           <div class="wrap">
-            <div class="menu">
-              <div class="event-name">タイムアタック</div>
+            <div class="menu hero-text">
+              <div class="event-name"><i aria-hidden="true"></i> タイムアタック</div>
               <h1 lang="en" aria-label="Urban Descent">URBAN <span>DESCENT</span></h1>
               <div class="course">
-                <span><svg><use href="#location" /></svg>PORTO</span>
-                <i></i
-                ><span
-                  ><svg><use href="#route" /></svg><b id="distance">2.4 km</b></span
+                <span
+                  ><svg><use href="#location" /></svg>PORTO</span
                 >
                 <i></i
                 ><span
-                  ><svg><use href="#slope" /></svg><b id="elevation">−551 m</b></span
+                  ><svg><use href="#route" /></svg><b id="distance">2.6 km</b></span
+                >
+                <i></i
+                ><span
+                  ><svg><use href="#slope" /></svg><b id="elevation">−650 m</b></span
                 >
               </div>
               <div class="actions">
@@ -129,9 +140,21 @@
                 </button>
               </div>
             </div>
-            <div class="record">
-              <svg><use href="#trophy" /></svg><span>ベストタイム</span><strong id="best">--:--.---</strong>
-            </div>
+            <footer class="course-footer">
+              <div class="record">
+                <svg><use href="#trophy" /></svg><span>ベストタイム</span><strong id="best">--:--.---</strong>
+              </div>
+              <button id="practice" aria-label="区間練習を選ぶ">
+                <svg viewBox="0 0 180 46" aria-hidden="true">
+                  <path id="profileArea" />
+                  <path id="profileLine" />
+                  <g id="profileDots" />
+                </svg>
+                <span
+                  >区間練習 <svg><use href="#chevrons" /></svg
+                ></span>
+              </button>
+            </footer>
           </div>
         </section>
         <canvas
@@ -143,13 +166,37 @@
         <div id="vignette" hidden></div>
         <div id="hud" hidden>
           <div class="dash">
+            <div class="race-label"><i></i><span id="mode">TIME TRIAL</span><b id="gateCount"></b></div>
             <strong id="timer">00:00.000</strong>
-            <div class="track">
-              <i id="completed"></i><svg><use href="#flag" /></svg>
-            </div>
-            <span id="remaining">残り 2,400 m</span>
+            <div class="track"><i id="progress"></i></div>
+            <div class="run-info"><span id="percent"></span><span id="remaining"></span></div>
           </div>
-          <div id="speedo"><strong id="speed">0</strong> km/h</div>
+          <div id="map">
+            <svg viewBox="0 0 128 128" aria-hidden="true">
+              <defs>
+                <clipPath id="boundary"><circle cx="64" cy="64" r="60" /></clipPath>
+                <pattern id="mesh" width="15" height="15" patternUnits="userSpaceOnUse">
+                  <path d="M15 0H0V15" stroke="#fff" opacity=".13" stroke-width="1" />
+                </pattern>
+              </defs>
+              <circle cx="64" cy="64" r="61" fill="#0b1017d9" stroke="#fff7" stroke-width="1" />
+              <circle cx="64" cy="64" r="60" fill="url(#mesh)" stroke="none" />
+              <g clip-path="url(#boundary)">
+                <g id="mapWorld"><polyline id="mapLine" stroke="#ff6427" stroke-width="3.5" /></g>
+                <path id="pointer" d="M0-10 8 9 0 5-8 9Z" fill="#fffef2" stroke="#141415" />
+              </g>
+              <path d="M64 1v6m0 114v6M1 64h6m114 0h6" stroke="#fff" stroke-width="2" />
+            </svg>
+            <span id="district"></span>
+          </div>
+          <div id="speedo">
+            <div><strong id="speed">0</strong><span>KM/H</span></div>
+            <div class="tach"><i id="pace"></i></div>
+            <b id="stance"></b>
+          </div>
+          <div id="cue" hidden>
+            <svg><use id="cueIcon" /></svg><span id="cueText"></span><b id="cueValue"></b>
+          </div>
           <div id="status"></div>
           <div id="countdown" role="status"></div>
           <svg id="hitArt" viewBox="0 0 460 310" aria-hidden="true">
@@ -206,8 +253,8 @@
             </g>
           </svg>
           <div id="hints">
-            <kbd>←</kbd><kbd>→</kbd> ステア <kbd>↑</kbd> 加速 <kbd>↓</kbd> ブレーキ
-            <kbd>R</kbd> 再挑戦 <kbd>H</kbd> 表示切替
+            <kbd>←</kbd><kbd>→</kbd> ステア <kbd>↑</kbd> 加速 <kbd>↓</kbd> ブレーキ <kbd>R</kbd> 再挑戦
+            <kbd>H</kbd> 表示切替
           </div>
           <div id="dragZone" aria-hidden="true"></div>
           <div id="touch">
@@ -218,9 +265,7 @@
                 <svg><use href="#arrow" /></svg>
               </button>
             </div>
-            <div>
-              <button data-hold="brake">減速</button><button data-hold="pedal">加速</button>
-            </div>
+            <div><button data-hold="brake">減速</button><button data-hold="pedal">加速</button></div>
           </div>
         </div>
         <div id="loading" hidden role="status">コースを準備中…</div>
@@ -232,7 +277,8 @@
           <h2 id="heading"></h2>
           <div id="instructions" hidden>
             <p>
-              最も狭い路地は幅1.18 m。石段に入る前に進路を決め、左右のキーを短く押してハンドルを微調整しよう。ジャンプ台の手前から加速し、まっすぐ踏み切ります。
+              幅1.18
+              mの路地では小さく操舵。カーブの前で減速し、ジャンプ台では正面を向いて加速しよう。空中では進路を変えられません。
             </p>
             <p class="touch-info">
               左半分を左右にドラッグするか矢印で操舵し、右手で加速・減速します。ジャンプ台では自動で飛び出します。
@@ -264,9 +310,12 @@
               </div>
             </dl>
           </div>
+          <p id="training" hidden>
+            選んだゲートからゴールまで走れます。練習タイムは自己ベストに含まれません。
+          </p>
           <div id="options" hidden>
             <label>カーブ補助<input id="assist" type="checkbox" /></label>
-            <label>タイムと速度を表示<input id="showHud" type="checkbox" /></label>
+            <label>走行情報を表示<input id="showHud" type="checkbox" /></label>
             <label
               >グラフィック<select id="quality">
                 <option value="auto">自動</option>
@@ -275,7 +324,8 @@
               </select></label
             >
             <label>カメラの揺れ<input id="shake" type="checkbox" /></label>
-            <label>サウンド<input id="volume" type="checkbox" /></label>
+            <label for="volume">効果音<input id="volume" type="checkbox" /></label>
+            <div class="engine">描画方式<output id="engine"></output></div>
           </div>
           <p id="wipeout" hidden></p>
           <div id="results" hidden>
@@ -283,6 +333,7 @@
             <strong id="recordText"></strong>
             <div class="stats">
               <span>最高速度 <b id="topSpeed"></b></span><span>ジャンプ <b id="jumps"></b></span>
+              <span>最長滞空 <b id="longest"></b></span>
               <span>すれすれ通過 <b id="closeCalls"></b></span>
             </div>
           </div>

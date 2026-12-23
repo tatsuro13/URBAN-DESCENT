@@ -4,21 +4,23 @@
 import { clamp } from './utils.js'
 // Beyond the historic stairs the route crosses the gorge, runs through the
 // viaduct, climbs onto the outer ramparts and descends to the wharf.
-export const finishLine = 2400
-// Low kickers with a downhill catch apron. The last tangent of the 6 m
-// approach sets takeoff velocity, independently of the far edge.
+export const finishLine = 2600
+// Rise above the start of a parabolic kicker, drop below it at the landing.
+// The lip tangent sets takeoff velocity independently of the far edge.
 export const jumps = [
-  { lip: 112, gap: 7, rise: 0.28, drop: 0.41 },
+  { lip: 110, gap: 17, rise: 0.56, drop: 3.32 },
   { lip: 254, gap: 8, rise: 0.3, drop: 0.46 },
   { lip: 404, gap: 9, rise: 0.33, drop: 0.54 },
-  { lip: 666, gap: 11, rise: 0.3, drop: 0.57 },
+  { lip: 658, gap: 26, rise: 0.56, drop: 6.1 },
   { lip: 974, gap: 11, rise: 0.28, drop: 0.61 },
   { lip: 1308, gap: 9, rise: 0.29, drop: 0.51 },
-  { lip: 1536, gap: 12, rise: 0.3, drop: 0.69 },
+  { lip: 1526, gap: 27, rise: 0.5, drop: 5.6 },
   { lip: 1820, gap: 10, rise: 0.32, drop: 0.58 },
-  { lip: 2112, gap: 11, rise: 0.32, drop: 0.61 },
+  { lip: 2104, gap: 25, rise: 0.54, drop: 5.2 },
   { lip: 2340, gap: 13, rise: 0.34, drop: 0.69 },
+  { lip: 2430, gap: 64, rise: 0.83, drop: 15.4 },
 ]
+export const riverJump = jumps.at(-1)
 export const steps = [
   [16, 40],
   [66, 76],
@@ -60,22 +62,30 @@ const squares = [
   [1788, 1868],
   [2012, 2052],
   [2088, 2156],
-  [2312, 2440],
+  [2312, 2376],
+  [2560, finishLine + 40],
 ]
 const inSection = (s, ranges) => ranges.some(([a, b]) => s >= a && s < b)
 export const stair = (s) => inSection(s, steps)
 export const plaza = (s) => inSection(s, squares)
 export const bridge = (s) => (s >= 516 && s < 604) || (s >= 1608 && s < 1692) || (s >= 2220 && s < 2276)
-export const tunnel = (s) => (s >= 756 && s < 836) || (s >= 1080 && s < 1116) || (s >= 1912 && s < 1964)
-export const wood = (s) => s < 16 || bridge(s) || jumps.some((j) => s >= j.lip - 6 && s < j.lip + j.gap + 6)
+export const tunnels = [
+  [756, 836],
+  [1080, 1116],
+  [1912, 1964],
+]
+export const tunnel = (s) => inSection(s, tunnels)
+export const river = (s) => s >= 2376 && s < 2560
+export const wood = (s) =>
+  s < 16 || bridge(s) || river(s) || jumps.some((j) => s >= j.lip - 6 && s < j.lip + j.gap + 6)
 export const gapAt = (s) => jumps.find((j) => s >= j.lip && s < j.lip + j.gap)
 
 export const gates = [
   72, 184, 212, 324, 364, 478, 610, 742, 850, 922, 1022, 1118, 1214, 1280, 1412, 1498, 1590, 1706, 1784, 1898,
-  1998, 2070, 2196, 2294,
+  1998, 2070, 2196, 2294, 2378,
 ]
 
-const turns = [
+export const turns = [
   [24, 42, 38],
   [46, 64, -48],
   [71, 90, 16],
@@ -321,6 +331,10 @@ const widths = [
   [2335, 1.52],
   [2366, 1.98],
   [2400, 3.28],
+  [2428, 2.2],
+  [2494, 4.8],
+  [2560, 2.7],
+  [2600, 3.5],
 ]
 function ease(t) {
   const x = clamp(t, 0, 1)
@@ -349,12 +363,16 @@ function gradient(s) {
   if (s < 14) return 0.54
   if (s < 16) return 0.47
   if (stair(s)) return 0.56 + 0.08 * Math.cos(s * 0.094 - 2)
+  // The last landing slopes into the gorge, then levels out on the quay.
+  const apron = s - riverJump.lip - riverJump.gap
+  if (apron >= 0 && river(s)) return (0.46 + 0.38 * ease(apron / 37)) * (1 - ease((apron - 46) / 20))
   for (const j of jumps) {
     if (s >= j.lip - 6 && s < j.lip) return (-j.rise * (s - j.lip + 6)) / 18
     if (s >= j.lip && s < j.lip + j.gap) return (j.drop + j.rise) / j.gap
     if (s >= j.lip + j.gap && s < j.lip + j.gap + 9) return 0.055
   }
   if (bridge(s)) return 0.21 + 0.07 * Math.cos(s * 0.057)
+  if (river(s)) return 0.61
   if (tunnel(s)) return 0.145
   if (plaza(s)) return 0.08
   return 0.118 + 0.04 * Math.cos(s * 0.08)
@@ -398,18 +416,19 @@ export function curve(s) {
 export function pitchAt(s, range = 1.2) {
   return Math.atan2(route(s + range).y - route(s - range).y, 2 * range)
 }
-function gaze(s, pitch, flying) {
-  if (flying) return -0.274 + clamp(pitch, -0.42, 0.12) * 0.32
+function gaze(s, pitch) {
   return -0.205 + pitchAt(s + 1.6, 4) * 0.64 + clamp(pitch, -0.54, 0.115) * 0.28
 }
 export class Descent {
-  constructor(emit = () => {}, assist = true) {
+  constructor(emit = () => {}, assist = true, start = 0) {
+    if (start !== 0 && !gates.includes(start)) throw new RangeError('Unknown start gate')
+    this.firstGate = gates.indexOf(start) + 1
     this.emit = emit
     this.assist = assist
-    this.time = this.maxSpeed = this.jumps = this.falls = 0
+    this.time = this.maxSpeed = this.jumps = this.falls = this.longestAir = 0
     this.passedClose = new Set()
     this.splits = []
-    this.restartAt(0)
+    this.restartAt(start)
   }
   get closeCalls() {
     return this.passedClose.size
@@ -420,7 +439,8 @@ export class Descent {
       s,
       x: 0,
       y: p.y,
-      v: s > 0 ? 14 : 0,
+      // The final checkpoint is a flying start on the steep river approach.
+      v: s === gates.at(-1) ? 25 : s > 0 ? 14 : 0,
       angle: 0,
       vx: 0,
       vy: 0,
@@ -430,9 +450,13 @@ export class Descent {
       pedal: false,
       air: 0,
       flight: false,
+      flightTime: 0,
+      launch: null,
+      tuck: 0,
+      shoulder: 0,
       finish: 0,
       pitch: pitchAt(s),
-      lookPitch: gaze(s, pitchAt(s), false),
+      lookPitch: gaze(s, pitchAt(s)),
       airborneBlend: 0,
       bounce: 0,
       stairs: false,
@@ -457,7 +481,7 @@ export class Descent {
     if (!this.failure) return
     // Keep the clock running with a fixed recovery cost, never skip a gate.
     this.time += 3
-    this.restartAt(gates[this.splits.length - 1] || 0)
+    this.restartAt(gates[this.firstGate + this.splits.length - 1] || 0)
   }
   fail(reason) {
     this.failure = reason
@@ -475,7 +499,9 @@ export class Descent {
     const dtSpeed = Math.min(v / 3, 1)
     // Look ahead for braking distance. Even with assist enabled the rider has
     // to choose a line and carry speed over the gaps.
-    let safe = 30
+    const sprint = s >= 2376
+    const limit = sprint ? 39 : 30
+    let safe = limit
     if (this.assist) {
       for (let d = 0; d < 28; d += 2) {
         const radius = 1 / (Math.abs(curve(s + d)) + 0.0001)
@@ -492,7 +518,8 @@ export class Descent {
     const rolling = 0.18 + (r.stairs ? 0.35 : 0.02) + 0.75 * Math.abs(r.steer)
     const slope = gradient(s)
     const accel = (9.81 * slope) / Math.hypot(slope, 1) + power - rolling - braking * 15.5
-    r.v = clamp(v + dt * ((ground ? accel : 0) - 0.00385 * v * v), 0, 30)
+    const drag = sprint ? 0.00195 : 0.00385
+    r.v = clamp(v + dt * ((ground ? accel : 0) - drag * v * v), 0, limit)
     if (ground && slope < -0.02 && r.v < 0.15 && !r.brake) return this.fail('飛距離不足')
     // Resolve the rider's actual yaw relative to the course tangent. A tight
     // bend consumes available grip. Airborne steering cannot change the path.
@@ -514,18 +541,24 @@ export class Descent {
     r.travel += r.v * dt
     const lean = clamp(-0.4 * r.steer * dtSpeed - turn * v * v * 0.031, -0.61, 0.61)
     r.lean += (lean - r.lean) * (1 - Math.exp(-dt * 8))
+    // The torso follows the bike with a delay. Keep this at the physics rate.
+    r.shoulder += (r.lean - r.shoulder) * (1 - Math.exp(-dt * 5.4))
+    const tuck = ground && !r.brake ? ease((r.v - 8) / 20) : 0
+    r.tuck += (tuck - r.tuck) * (1 - Math.exp(-dt * 6))
     r.bounce *= Math.exp(-dt * 13)
     r.kick *= Math.exp(-dt * 13)
     // Damped spring with a finite stroke, driven by normal landing speed.
     r.forkRate += (-570 * r.compression - 26 * r.forkRate) * dt
     r.compression = clamp(r.compression + r.forkRate * dt, -0.04, 0.16)
-    r.rush += (clamp((r.v - 3) / 18, 0, 1) - r.rush) * (1 - Math.exp(-dt * 4))
+    r.rush += (clamp((r.v - 3) / 30, 0, 1) - r.rush) * (1 - Math.exp(-dt * 4))
     r.near *= Math.exp(-dt * 5)
     r.enclosed = tunnel(r.s)
     r.passage = plaza(r.s) ? 1 : 0
     const jump = gapAt(r.s)
     if (!r.flight && jump) {
       r.flight = true
+      r.launch = jump
+      r.flightTime = 0
       const launch = Math.atan(jump.rise / 3)
       r.vy = r.v * Math.sin(launch)
       r.v *= Math.cos(launch)
@@ -535,6 +568,7 @@ export class Descent {
     }
     if (r.flight) {
       const flightStep = ground ? dt * clamp((r.s - jump.lip) / ds, 0, 1) : dt
+      r.flightTime += flightStep
       r.y += flightStep * (r.vy - 0.5 * 9.81 * flightStep)
       r.vy -= 9.81 * flightStep
       r.air = Math.max(r.y - next.y, 0.01)
@@ -545,7 +579,8 @@ export class Descent {
         const closing = Math.max(0.1, -r.vy - r.v * gradient(r.s))
         r.bounce = clamp(closing / 5, 0.42, 1.35)
         r.forkRate = clamp(closing * 1.06, 1.6, 6.8)
-        r.v = Math.hypot(r.v, r.vy) * 0.975
+        r.v = Math.min(limit, Math.hypot(r.v, r.vy) * 0.975)
+        this.longestAir = Math.max(this.longestAir, r.flightTime)
         r.vy = 0
         this.emit('land')
       }
@@ -558,8 +593,9 @@ export class Descent {
     r.pitch += (pitch - r.pitch) * (1 - Math.exp(-dt * (r.flight ? 21 : 14)))
     // Evolve head and wrist motion at the physics rate so neither camera
     // jumps between poses on the frame the tyres meet the landing.
-    r.lookPitch += (gaze(r.s, r.pitch, r.flight) - r.lookPitch) * (1 - Math.exp(-dt * 18))
-    r.airborneBlend += (Number(r.flight) - r.airborneBlend) * (1 - Math.exp(-dt * 23))
+    const aim = r.flight ? -0.19 + clamp(r.pitch, -0.78, 0.28) * 0.63 : gaze(r.s, r.pitch)
+    r.lookPitch += (aim - r.lookPitch) * (1 - Math.exp(-dt * 10))
+    r.airborneBlend += (Number(r.flight) - r.airborneBlend) * (1 - Math.exp(-dt * 12))
     const maxX = next.w - halfBar
     r.clearance = Math.max(0, maxX - Math.abs(r.x))
     r.wallSide = Math.sign(r.x)
@@ -594,7 +630,7 @@ export class Descent {
     }
     this.time += dt
     this.maxSpeed = Math.max(this.maxSpeed, r.v)
-    if (r.s >= gates[this.splits.length]) {
+    if (r.s >= gates[this.firstGate + this.splits.length]) {
       this.splits.push(this.time)
       this.emit('split')
     }

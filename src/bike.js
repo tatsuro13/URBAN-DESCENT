@@ -1,4 +1,4 @@
-import * as T from 'three'
+import * as T from 'three/webgpu'
 import { Batch } from './geometry.js'
 
 const black = 0x141823,

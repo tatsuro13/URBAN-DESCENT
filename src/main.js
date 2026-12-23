@@ -1,11 +1,14 @@
+import { instruments, drawProfile } from './instruments.js'
 import { Descent, finishLine, drop } from './descent.js'
-import { formatTime } from './utils.js'
+import { formatTime, forceWebGL } from './utils.js'
 import { Sound } from './audio.js'
 
 const $ = (id) => document.getElementById(id)
 const panel = $('panel'),
   game = $('game')
 const sound = new Sound()
+const drawInstruments = instruments()
+drawProfile()
 const motion = matchMedia('(prefers-reduced-motion: reduce)')
 const settings = {
   assist: true,
@@ -16,7 +19,15 @@ const settings = {
 }
 try {
   Object.assign(settings, JSON.parse(localStorage.getItem('ud-settings-1') || '{}'))
+  delete settings.music
 } catch {}
+if (motion.matches) settings.shake = false
+motion.addEventListener('change', () => {
+  if (motion.matches) {
+    settings.shake = false
+    refresh()
+  }
+})
 function save() {
   try {
     localStorage.setItem('ud-settings-1', JSON.stringify(settings))
@@ -29,7 +40,17 @@ function icon(id, name, label) {
   $(id).title = label
   $(id).setAttribute('aria-label', label)
 }
-const recordKey = () => (settings.assist ? 'portoLanesAssist' : 'portoLanesManual')
+const recordKey = () => (settings.assist ? 'portoRiverAssist' : 'portoRiverManual')
+// Shown in settings. WebGPU needs an adapter as well as the API, and the
+// renderer confirms the backend once a race starts.
+$('engine').textContent = 'WebGL 2'
+if (!forceWebGL())
+  navigator.gpu?.requestAdapter({ powerPreference: 'high-performance', featureLevel: 'compatibility' }).then(
+    (adapter) => {
+      if (adapter && !render) $('engine').textContent = 'WebGPU'
+    },
+    () => {},
+  )
 $('distance').textContent = finishLine / 1000 + ' km'
 $('elevation').textContent = '−' + drop + ' m'
 function refresh() {
@@ -38,12 +59,13 @@ function refresh() {
   $('assist').checked = settings.assist
   $('showHud').checked = settings.showHud
   game.classList.toggle('clean', !settings.showHud)
+  $('view').setAttribute('aria-pressed', settings.shake)
   $('assist').disabled = game.dataset.state === 'paused'
   $('quality').value = settings.quality
   $('volume').checked = settings.volume
   $('shake').checked = settings.shake
   sound.set(settings.volume)
-  icon('sound', settings.volume ? 'audio' : 'mute', settings.volume ? 'サウンドをオフ' : 'サウンドをオン')
+  icon('sound', settings.volume ? 'audio' : 'mute', '効果音')
   $('sound').setAttribute('aria-pressed', settings.volume)
 }
 refresh()
@@ -54,7 +76,7 @@ for (const id of ['quality', 'volume', 'shake', 'assist', 'showHud']) {
     save()
     sound.unlock()
     sound.tone(600)
-    if (state === 'paused') render(race, settings)
+    if (state === 'paused' && render) render(race, settings)
   }
 }
 $('sound').onclick = () => {
@@ -136,6 +158,7 @@ for (const el of document.querySelectorAll('[data-hold]')) {
   el.oncontextmenu = (e) => e.preventDefault()
 }
 let state = 'home',
+  from = 0,
   race,
   render,
   dialogName = '',
@@ -144,8 +167,7 @@ let state = 'home',
   readyAt = 0,
   previousCount = 0,
   noticeUntil = 0,
-  impactUntil = 0,
-  raf = 0
+  impactUntil = 0
 const hitArt = $('hitArt')
 let showFailureTimer = 0
 hitArt.onanimationend = () => hitArt.classList.remove('pop')
@@ -165,7 +187,7 @@ function screen(next) {
   if (next !== 'race') {
     release()
     sound.update(null)
-    cancelAnimationFrame(raf)
+    render?.loop(null)
   }
 }
 screen('home')
@@ -179,11 +201,17 @@ function dialog(name, caption, title, actions) {
   dialogName = name
   $('caption').textContent = caption
   $('heading').textContent = title
-  for (const key of ['options', 'instructions', 'results', 'problem', 'wipeout']) $(key).hidden = key !== name
+  for (const key of ['options', 'training', 'instructions', 'results', 'problem', 'wipeout'])
+    $(key).hidden = key !== name
   $('choices').replaceChildren()
   for (const [i, [label, action]] of actions.entries()) {
     const btn = document.createElement('button')
-    btn.className = i === 0 ? 'action primary' : i === 1 ? 'action ghost' : 'text'
+    btn.className =
+      i === 0
+        ? 'action primary'
+        : i === 1 || (name === 'training' && i < actions.length - 1)
+          ? 'action ghost'
+          : 'text'
     const span = document.createElement('span')
     span.textContent = label
     btn.append(span)
@@ -195,6 +223,7 @@ function dialog(name, caption, title, actions) {
   $('choices').firstChild.focus({ preventScroll: true })
 }
 const home = () => {
+  from = 0
   closePanel()
   screen('home')
   refresh()
@@ -226,12 +255,12 @@ function resume() {
   sound.unlock()
   screen('race')
   last = performance.now()
-  raf = requestAnimationFrame(frame)
+  render.loop(frame)
 }
 function finish() {
   screen('finished')
   const key = recordKey()
-  const record = !settings[key] || race.time < settings[key]
+  const record = !from && (!settings[key] || race.time < settings[key])
   if (record) {
     settings[key] = race.time
     settings[key + 'Splits'] = race.splits
@@ -239,14 +268,24 @@ function finish() {
   }
   $('finalTime').textContent = formatTime(race.time)
   $('topSpeed').textContent = (race.maxSpeed * 3.6).toFixed(1) + ' km/h'
+  $('longest').textContent = race.longestAir.toFixed(2) + ' 秒'
   $('jumps').textContent = race.jumps + ' 回'
   $('closeCalls').textContent = race.closeCalls + ' 回'
-  $('recordText').textContent = record ? '自己ベスト更新！' : 'ベストタイム　' + formatTime(settings[key])
-  dialog('results', 'FINISH　/　PORTO', race.falls ? '完走　復帰 ' + race.falls + ' 回' : '完走！', [
-    ['もう一度走る', start],
-    ['タイトルに戻る', home],
-  ])
-  for (const [i, hz] of [523, 659, 784, 1047].entries()) sound.tone(hz, 0.45, 0.21, i * 0.115)
+  $('recordText').textContent = from
+    ? '区間練習　記録対象外'
+    : record
+      ? '自己ベスト更新！'
+      : 'ベストタイム　' + formatTime(settings[key])
+  dialog(
+    'results',
+    from ? 'PRACTICE　/　PORTO' : 'FINISH　/　PORTO',
+    race.falls ? '完走　復帰 ' + race.falls + ' 回' : '完走！',
+    [
+      ['もう一度走る', start],
+      ['タイトルに戻る', home],
+    ],
+  )
+  sound.tone(1047, 0.35, 0.21)
 }
 function notice(msg, duration = 0.87) {
   noticeUntil = race.time + duration
@@ -272,7 +311,7 @@ function event(name, side) {
   if (name === 'split') {
     const i = race.splits.length - 1
     const delta = race.time - settings[recordKey() + 'Splits']?.[i]
-    if (Number.isFinite(delta)) {
+    if (!from && Number.isFinite(delta)) {
       const split = (delta > 0 ? '+' : '') + delta.toFixed(2) + ' 秒'
       notice('CP ' + (i + 1) + '　' + split, 1.5)
     }
@@ -298,12 +337,14 @@ async function start() {
   try {
     if (!render) {
       const { createRenderer } = await import('./render.js')
-      // The title no longer loads the italic face used by the canvas signs.
+      // Load the sign typeface before painting the texture atlas.
       await document.fonts.load('italic 900 111px Barlow').catch(() => {})
       await document.fonts.ready
-      render = await createRenderer($('world'))
+      render = await createRenderer($('world'), { onLost })
+      $('engine').textContent = render.backend
     }
-    race = new Descent(event, settings.assist)
+    race = new Descent(event, settings.assist, from)
+    $('mode').textContent = from ? 'PRACTICE' : 'TIME TRIAL'
     elapsed = -3
     readyAt = 0
     previousCount = -1
@@ -314,13 +355,13 @@ async function start() {
     render(race, settings)
     last = performance.now()
     if (document.hidden) pause()
-    else raf = requestAnimationFrame(frame)
+    else render.loop(frame)
   } catch (e) {
     console.error(e)
     screen('home')
     $('problem').textContent =
-      e.message === 'WebGL2'
-        ? 'WebGL 2 を利用できません。ブラウザのハードウェアアクセラレーションを有効にしてから、再読み込みしてください。'
+      e.message === 'GPU'
+        ? 'WebGPU と WebGL 2 のどちらも利用できません。ブラウザーのハードウェアアクセラレーションを有効にしてから、再読み込みしてください。'
         : 'コースの読み込みに失敗しました。ページを再読み込みしてください。'
     dialog('problem', 'URBAN DESCENT', '起動できませんでした', [
       ['再読み込み', () => location.reload()],
@@ -335,12 +376,9 @@ function updateHud() {
     $('countdown').textContent = count > 0 ? count : count === 0 ? 'GO!' : ''
     if (count >= 0) sound.tone(count ? 490 : 980, count ? 0.17 : 0.46)
   }
-  const p = race.player
+  drawInstruments(race, count > 0)
   $('timer').textContent = formatTime(race.time)
-  $('remaining').textContent = '残り ' + Math.ceil(finishLine - p.s).toLocaleString('ja-JP') + ' m'
-  $('completed').style.transform = 'scaleX(' + p.s / finishLine + ')'
-  $('speed').textContent = Math.round(p.v * 3.6)
-  $('hints').hidden = elapsed > 1
+  $('hints').hidden = elapsed - readyAt > 0.5
   $('vignette').classList.toggle('hit', race.time < impactUntil)
   if (race.time >= noticeUntil) $('status').textContent = ''
 }
@@ -354,13 +392,12 @@ function frame(now) {
     race.tick(1 / 120, control)
   }
   updateHud()
-  sound.update(race.player, control.brake || race.player.brake)
+  sound.update(elapsed >= readyAt ? race.player : null, control.brake || race.player.brake)
   render(race, settings, dt)
   if (race.failure) {
     screen('crashed')
     showFailureTimer = setTimeout(showFailure, 530)
   } else if (race.player.finish) finish()
-  else raf = requestAnimationFrame(frame)
 }
 function showFailure() {
   $('wipeout').textContent =
@@ -382,7 +419,7 @@ function showFailure() {
         resume()
       },
     ],
-    ['最初からやり直す', start],
+    [from ? '練習をやり直す' : '最初からやり直す', start],
     ['タイトルに戻る', home],
   ])
 }
@@ -397,6 +434,24 @@ panel.onclick = (e) => {
   if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) back()
 }
 $('start').onclick = start
+$('practice').onclick = () => {
+  const runs = [
+    ['ドウロ川越え', 2378],
+    ['石段と最初のジャンプ', 72],
+    ['鉄橋と屋根越え', 478],
+    ['地下トンネル', 742],
+  ]
+  dialog('training', 'PORTO　/　PRACTICE', '区間練習', [
+    ...runs.map(([name, gate]) => [
+      name + '　' + gate.toLocaleString('ja-JP') + ' m',
+      () => {
+        from = gate
+        start()
+      },
+    ]),
+    ['戻る', back],
+  ])
+}
 $('help').onclick = help
 $('settings').onclick = options
 $('stop').onclick = pause
@@ -439,16 +494,31 @@ addEventListener('blur', pause)
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) pause()
 })
-$('world').addEventListener('contentvisibilityautostatechange', (e) => {
-  if (e.skipped && document.hidden) pause()
-})
+function watchCanvas(canvas) {
+  canvas.addEventListener('contentvisibilityautostatechange', (e) => {
+    if (e.skipped && document.hidden) pause()
+  })
+}
+watchCanvas($('world'))
 addEventListener('resize', () => {
-  if (state === 'paused' || state === 'finished') render(race, settings)
+  if (render && ['paused', 'finished', 'crashed'].includes(state)) render(race, settings)
 })
-$('world').addEventListener('webglcontextlost', (e) => {
-  e.preventDefault()
-  pause()
-})
-$('world').addEventListener('webglcontextrestored', () => {
-  if (race && state === 'paused') render(race, settings)
-})
+// A lost GPU device cannot draw again. Replace the canvas so the next race
+// starts a new renderer, and keep the run's records and settings.
+function onLost() {
+  const fresh = $('world').cloneNode()
+  $('world').replaceWith(fresh)
+  watchCanvas(fresh)
+  render?.dispose()
+  render = null
+  if (state === 'home' || state === 'loading') return
+  from = 0
+  screen('home')
+  refresh()
+  $('problem').textContent =
+    'GPUの描画が停止しました。もう一度レースを始めるか、ページを再読み込みしてください。記録と設定は残っています。'
+  dialog('problem', 'URBAN DESCENT', '描画が中断されました', [
+    ['タイトルに戻る', home],
+    ['再読み込み', () => location.reload()],
+  ])
+}
