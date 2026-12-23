@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import { createPorto } from './porto-view.js'
+import { createView } from './view.js'
 import { clamp, forceWebGL } from './utils.js'
 
 // WebGPU first. Without an adapter, Three.js runs the same node materials and
@@ -62,11 +62,13 @@ export async function createRenderer(canvas, { onLost } = {}) {
     height = h
   }
 
-  const draw = await createPorto(renderer)
+  const { draw, event, setCourse } = await createView(renderer)
   const frame = (race, options, dt = 0) => {
     resize(options.quality, dt)
-    draw(race, lean ? { ...options, lean } : options, width, height)
+    draw(race, lean ? { ...options, lean } : options, width, height, dt)
   }
+  frame.event = event
+  frame.setCourse = setCourse
   frame.backend = renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL 2'
   // Effect passes render once per animation frame, so the game loop runs on
   // the renderer's own frame clock.

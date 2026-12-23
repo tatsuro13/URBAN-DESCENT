@@ -1,19 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { formatTime } from '../src/utils.js'
-import {
-  Descent,
-  route,
-  gates,
-  jumps,
-  curve,
-  halfBar,
-  finishLine,
-  gapAt,
-  drop,
-  stair,
-  wood,
-} from '../src/descent.js'
+import { Descent } from '../src/descent.js'
+import { halfBar } from '../src/course.js'
+import { porto } from '../src/courses/porto.js'
+
+const { route, gates, jumps, curve, finishLine, gapAt, drop, stair, wood, puddles } = porto
 
 const dt = 1 / 120
 // Use steering and braking inputs only. No waypoint teleportation.
@@ -248,4 +240,51 @@ test('practice uses real gate indices and recovery never returns to an earlier s
     assert.equal(race.splits.length, gates.length - race.firstGate)
     assert.ok(race.longestAir > 4 && race.longestAir < 4.4)
   }
+})
+
+test('puddles lie on plain paving inside the lane, clear of stairs, boards and gates', () => {
+  assert.ok(puddles.length >= 40)
+  for (const [i, { s, x, length, width }] of puddles.entries()) {
+    for (let d = -length; d <= length; d += 0.1) {
+      assert.ok(!stair(s + d) && !wood(s + d) && !gapAt(s + d), `${s} m leaves the paving`)
+      assert.ok(Math.abs(x) + width <= route(s + d).w, `${s} m reaches into the wall`)
+    }
+    assert.ok(
+      gates.every((gate) => Math.abs(gate - s) > length + 0.6),
+      `${s} m covers a gate line`,
+    )
+    const last = puddles[i - 1]
+    if (last) assert.ok(s - length > last.s + last.length + 0.5, `${s} m touches the puddle before it`)
+  }
+})
+
+test('each puddle on the line splashes once and leaves the clock alone', () => {
+  const hits = []
+  const race = new Descent((name) => name === 'splash' && hits.push(race.player.s))
+  run(race)
+  assert.ok(hits.length > 25 && hits.length <= puddles.length)
+  assert.ok(hits.every((s, i) => i === 0 || s - hits[i - 1] > 2))
+  assert.equal(formatTime(race.time), '02:10.353')
+})
+
+test('only a tyre on the ground and on the water splashes, then dries off', () => {
+  const pool = puddles.find((p) => p.width < 0.5)
+  const ride = (setup) => {
+    let splashes = 0
+    const race = new Descent((name) => name === 'splash' && splashes++)
+    race.restartAt(pool.s - pool.length - 2)
+    Object.assign(race.player, { v: 9, x: pool.x }, setup)
+    let wettest = 0
+    for (let i = 0; i < 60; i++) {
+      race.tick(dt, {})
+      wettest = Math.max(wettest, race.player.wet)
+    }
+    return { splashes, wettest, wet: race.player.wet }
+  }
+  const through = ride({})
+  assert.equal(through.splashes, 1)
+  assert.equal(through.wettest, 1)
+  assert.ok(through.wet > 0 && through.wet < 0.9)
+  const above = ride({ flight: true, y: route(pool.s).y + 4 })
+  assert.deepEqual([above.splashes, above.wettest], [0, 0])
 })

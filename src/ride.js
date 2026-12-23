@@ -1,21 +1,4 @@
-import { bridge, plaza, river, tunnels, route } from './descent.js'
-import { clamp } from './utils.js'
-
-function smooth(a, b, x) {
-  const u = clamp((x - a) / (b - a), 0, 1)
-  return u * u * (3 - 2 * u)
-}
-
-// One exposure for the valley, bike and rider. Blend across each portal,
-// including the approach so that the lamp is already on at the entrance.
-export function lightAt(s) {
-  let tunnel = 0
-  for (const [a, b] of tunnels) tunnel = Math.max(tunnel, smooth(a - 4, a + 6, s) * smooth(b + 3, b - 7, s))
-  const dusk = smooth(1400, 2180, s)
-  const sky = smooth(0.64, 1.65, route(s).w)
-  const shade = 1 - (bridge(s) || river(s) || plaza(s) || s < 16 ? 1 : sky)
-  return { tunnel, dusk, shade }
-}
+import { clamp, smooth } from './utils.js'
 
 // Body motion is sampled from physics, never from the draw rate. The rider
 // first pulls the bike up, then extends the arms to meet the landing slope.

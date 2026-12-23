@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu'
 import { Batch, paint } from './geometry.js'
-import { route, point, riverJump, finishLine } from './descent.js'
-import { glows } from './rush.js'
+import { route, point, riverJump, finishLine } from './courses/porto.js'
+import { glows, mirrors } from './rush.js'
 
 // The river runs across the line of flight. The floor of the valley stays
 // in world space, so the roofs and bridge move with proper parallax.
@@ -41,7 +41,7 @@ export function estuary(scene, mats) {
     12,
   )
   water.mesh(
-    new T.MeshBasicMaterial({ map: salt, side: T.DoubleSide, vertexColors: true }),
+    mirrors(new T.MeshBasicMaterial({ map: salt, side: T.DoubleSide, vertexColors: true }), 1),
     group,
     false,
     false,

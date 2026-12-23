@@ -38,6 +38,8 @@ export class Sound {
     this.swoosh = noise('bandpass', 1200, this.pan)
     this.grind = noise('highpass', 2200, this.pan)
     this.grind.filter.Q.value = 0.6
+    this.spray = noise('bandpass', 2600, this.pan)
+    this.spray.filter.Q.value = 0.5
     this.reflections = noise('bandpass', 315)
     this.crowd = noise('bandpass', 900)
     this.crowd.filter.Q.value = 3.1
@@ -125,6 +127,31 @@ export class Sound {
     this.tone(335, 0.072, 0.18 * strength)
     this.tone(122, 0.14, 0.24 * strength, 0.034)
     if (hard) this.tone(53, 0.38, 0.32, 0.072)
+  }
+  // Each nata of a box sounds one step higher. The full box closes the phrase.
+  nata(step) {
+    const hz = 587 * 2 ** ([0, 2, 4, 7, 9, 12][step] / 12)
+    this.tone(hz, 0.13, 0.13)
+    this.tone(hz * 2, 0.09, 0.05, 0.018)
+  }
+  box() {
+    for (const [i, hz] of [880, 1175, 1480].entries()) this.tone(hz, 0.34, 0.1, 0.07 + i * 0.055)
+  }
+  // A slap of water, then the hiss of drops thrown off the tyre.
+  splash(side, strength) {
+    if (!this.ctx || !this.enabled) return
+    const t = this.ctx.currentTime
+    this.pan.pan.setValueAtTime(side * 0.3, t)
+    const { level, filter } = this.spray
+    level.cancelScheduledValues(t)
+    level.setValueAtTime(0.001, t)
+    level.exponentialRampToValueAtTime(0.5 * strength, t + 0.016)
+    level.exponentialRampToValueAtTime(0.13 * strength, t + 0.13)
+    level.exponentialRampToValueAtTime(0.001, t + 0.5)
+    filter.frequency.cancelScheduledValues(t)
+    filter.frequency.setValueAtTime(1150, t)
+    filter.frequency.exponentialRampToValueAtTime(4600, t + 0.2)
+    this.tone(168, 0.09, 0.17 * strength)
   }
   flyby(side, strength, v) {
     if (!this.ctx || !this.enabled) return

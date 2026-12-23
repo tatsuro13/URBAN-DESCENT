@@ -16,17 +16,22 @@ if (js.length !== 1 || !css) throw new Error('Expected one script and one styles
 const image = async (name, type) =>
   'data:image/' + type + ';base64,' + (await readFile('public/' + name)).toString('base64')
 const mark = await image('mark.svg', 'svg+xml')
-const drop = await image('drop.webp', 'webp')
+const drop = await image('drop.avif', 'avif')
+const valley = await image('valley.avif', 'avif')
 const html = output
   .find((file) => file.fileName === 'index.html')
   .source.replace(/<meta property="og:image"[^>]*>/, '')
   .replace(/<link rel="preload" as="image"[^>]*>/, '')
   .replaceAll('./mark.svg', mark)
-  .replaceAll('./drop.webp', drop)
+  .replaceAll('./drop.avif', drop)
+  .replaceAll('./valley.avif', valley)
   .replace(/<link rel="stylesheet"[^>]*>/, () => '<style>' + css.source + '</style>')
   .replace(
     /<script type="module"[^>]*><\/script>/,
     () => '<script type="module">' + js[0].code.replaceAll('</script', '<\\/script') + '</script>',
   )
+// Anything still pointing at a file would be missing offline.
+const missing = html.match(/['"(]\.\/[\w./-]+\.\w+/g)
+if (missing) throw new Error('Not embedded: ' + [...new Set(missing)].join(', '))
 const licenses = await readFile('public/licenses.txt', 'utf8')
 await writeFile('Urban-Descent.html', html + '\n<!--\n' + licenses + '\n-->\n')

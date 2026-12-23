@@ -1,5 +1,8 @@
-import { instruments, drawProfile } from './instruments.js'
-import { Descent, finishLine, drop } from './descent.js'
+import { instruments } from './instruments.js'
+import { coursePicker, icon, portuguese, text, tile } from './menu.js'
+import { courses } from './courses/index.js'
+import { bestOf, saveRun } from './records.js'
+import { Descent } from './descent.js'
 import { formatTime, forceWebGL } from './utils.js'
 import { Sound } from './audio.js'
 
@@ -7,10 +10,11 @@ const $ = (id) => document.getElementById(id)
 const panel = $('panel'),
   game = $('game')
 const sound = new Sound()
-const drawInstruments = instruments()
-drawProfile()
+let drawInstruments
 const motion = matchMedia('(prefers-reduced-motion: reduce)')
 const settings = {
+  course: 'porto',
+  natas: false,
   assist: true,
   showHud: true,
   quality: 'auto',
@@ -21,6 +25,7 @@ try {
   Object.assign(settings, JSON.parse(localStorage.getItem('ud-settings-1') || '{}'))
   delete settings.music
 } catch {}
+if (!courses.some(({ id }) => id === settings.course)) settings.course = 'porto'
 if (motion.matches) settings.shake = false
 motion.addEventListener('change', () => {
   if (motion.matches) {
@@ -33,14 +38,13 @@ function save() {
     localStorage.setItem('ud-settings-1', JSON.stringify(settings))
   } catch {}
 }
-function icon(id, name, label) {
+function relabel(id, name, label) {
   $(id)
     .querySelector('use')
     .setAttribute('href', '#' + name)
   $(id).title = label
   $(id).setAttribute('aria-label', label)
 }
-const recordKey = () => (settings.assist ? 'portoRiverAssist' : 'portoRiverManual')
 // Shown in settings. WebGPU needs an adapter as well as the API, and the
 // renderer confirms the backend once a race starts.
 $('engine').textContent = 'WebGL 2'
@@ -51,11 +55,43 @@ if (!forceWebGL())
     },
     () => {},
   )
-$('distance').textContent = finishLine / 1000 + ' km'
-$('elevation').textContent = '−' + drop + ' m'
+const picked = () => courses.find(({ id }) => id === settings.course)
+const mode = () => ({ assist: settings.assist, natas: settings.natas })
+// The page has asked for the first course's picture before this script ran. The
+// other one loads when somebody reaches for its card.
+function cover(id) {
+  if (!covers.has(id)) covers.set(id, Object.assign(new Image(), { alt: '', src: pictures[id] }))
+  return covers.get(id)
+}
+function showCover(id) {
+  const image = cover(id)
+  if (!image.isConnected) $('covers').append(image)
+  const fade = () => covers.forEach((other, key) => other.classList.toggle('on', key === picked().id))
+  image.decode().then(fade, fade)
+}
+document.querySelector('.blanks').lastElementChild.onanimationend = (e) => e.target.parentNode.remove()
+const refreshPicker = coursePicker($('courses'), settings, () => {
+  save()
+  refresh()
+})
+for (const card of $('courses').querySelectorAll('label')) {
+  card.onpointerenter = () => cover(card.querySelector('input').value)
+}
+for (const radio of document.querySelectorAll('input[name=mode]')) {
+  radio.onchange = () => {
+    settings.natas = radio.value === 'natas'
+    save()
+    refresh()
+  }
+}
 function refresh() {
-  const best = settings[recordKey()]
-  $('best').textContent = best ? formatTime(best) : '--:--.---'
+  refreshPicker()
+  for (const radio of document.querySelectorAll('input[name=mode]')) {
+    radio.checked = (radio.value === 'natas') === settings.natas
+  }
+  game.dataset.course = picked().id
+  showCover(picked().id)
+  game.dataset.mode = settings.natas ? 'natas' : 'time'
   $('assist').checked = settings.assist
   $('showHud').checked = settings.showHud
   game.classList.toggle('clean', !settings.showHud)
@@ -65,7 +101,7 @@ function refresh() {
   $('volume').checked = settings.volume
   $('shake').checked = settings.shake
   sound.set(settings.volume)
-  icon('sound', settings.volume ? 'audio' : 'mute', '効果音')
+  relabel('sound', settings.volume ? 'audio' : 'mute', '効果音')
   $('sound').setAttribute('aria-pressed', settings.volume)
 }
 refresh()
@@ -95,8 +131,8 @@ $('full').onclick = async () => {
   }
 }
 document.addEventListener('fullscreenchange', () => {
-  if (document.fullscreenElement) icon('full', 'shrink', '全画面を終了')
-  else icon('full', 'expand', '全画面表示')
+  if (document.fullscreenElement) relabel('full', 'shrink', '全画面を終了')
+  else relabel('full', 'expand', '全画面表示')
 })
 const held = new Set(),
   touches = new Map()
@@ -167,6 +203,7 @@ let state = 'home',
   readyAt = 0,
   previousCount = 0,
   noticeUntil = 0,
+  splitUntil = 0,
   impactUntil = 0
 const hitArt = $('hitArt')
 let showFailureTimer = 0
@@ -180,6 +217,7 @@ function screen(next) {
   $('home').hidden = !home
   $('hud').hidden = $('world').hidden = $('vignette').hidden = home
   $('loading').hidden = next !== 'loading'
+  $('home').inert = document.querySelector('header').inert = next === 'loading'
   $('full').hidden = !home || !document.fullscreenEnabled
   $('settings').hidden = !home
   $('assist').disabled = next === 'paused'
@@ -187,7 +225,7 @@ function screen(next) {
   if (next !== 'race') {
     release()
     sound.update(null)
-    render?.loop(null)
+    if (next !== 'crashed') render?.loop(null)
   }
 }
 screen('home')
@@ -195,55 +233,61 @@ screen('home')
 function closePanel() {
   dialogName = ''
   panel.close()
-  if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
 }
-function dialog(name, caption, title, actions) {
-  dialogName = name
+// Actions are [label, function] pairs, the main one first. Focus goes to the
+// main one, or back to `focus` when a sub-panel returns to its menu.
+function dialog(name, caption, title, actions, focus = 0) {
+  panel.dataset.name = dialogName = name
   $('caption').textContent = caption
   $('heading').textContent = title
-  for (const key of ['options', 'training', 'instructions', 'results', 'problem', 'wipeout'])
+  for (const key of ['options', 'training', 'instructions', 'results', 'problem'])
     $(key).hidden = key !== name
-  $('choices').replaceChildren()
-  for (const [i, [label, action]] of actions.entries()) {
-    const btn = document.createElement('button')
-    btn.className =
-      i === 0
-        ? 'action primary'
-        : i === 1 || (name === 'training' && i < actions.length - 1)
-          ? 'action ghost'
-          : 'text'
-    const span = document.createElement('span')
-    span.textContent = label
-    btn.append(span)
-    btn.onclick = action
-    $('choices').append(btn)
-  }
+  const buttons = actions.map(([label, action], i) => {
+    const button = text('button', 'button plate', '')
+    if (i === actions.length - 1 && i) button.className = 'button quiet'
+    else if (!i && name !== 'training') button.classList.add('primary')
+    button.append(...[label].flat())
+    button.onclick = action
+    return button
+  })
+  $('choices').replaceChildren(...buttons)
   if (!panel.open) panel.showModal()
-  panel.scrollTop = 0
-  $('choices').firstChild.focus({ preventScroll: true })
+  // Whatever is too long for the screen can be scrolled with the keyboard too.
+  const body = panel.querySelector('.body')
+  body.scrollTop = 0
+  if (body.scrollHeight > body.clientHeight) body.tabIndex = 0
+  else body.removeAttribute('tabindex')
+  buttons[focus].focus()
 }
 const home = () => {
   from = 0
   closePanel()
   screen('home')
   refresh()
+  // After a ride there is no earlier focus to return to.
+  if (document.activeElement === document.body) $('start').focus()
 }
 const back = () => {
-  if (state === 'paused') {
-    if (dialogName === 'pause') resume()
-    else pauseMenu()
-  } else home()
+  if (state !== 'paused') home()
+  else if (dialogName === 'pause') resume()
+  else pauseMenu({ instructions: 2, options: 3 }[dialogName])
 }
-const help = () => dialog('instructions', 'CONTROLS', '操作方法', [['戻る', back]])
-const options = () => dialog('options', 'SETTINGS', '設定', [['完了', back]])
-function pauseMenu() {
-  dialog('pause', 'PAUSED', '一時停止', [
-    ['レース再開', resume],
-    ['リトライ', start],
-    ['操作方法', help],
-    ['設定', options],
-    ['タイトルに戻る', home],
-  ])
+const help = () => dialog('instructions', '', '操作方法', [['戻る', back]])
+const options = () => dialog('options', '', '設定', [['完了', back]])
+function pauseMenu(focus) {
+  dialog(
+    'pause',
+    race.course.name,
+    '一時停止',
+    [
+      ['レース再開', resume],
+      ['リトライ', start],
+      ['操作方法', help],
+      ['設定', options],
+      ['タイトルに戻る', home],
+    ],
+    focus,
+  )
 }
 function pause() {
   if (state !== 'race') return
@@ -252,44 +296,84 @@ function pause() {
 }
 function resume() {
   closePanel()
+  // Keys belong to the bike now, not to the button that was pressed last.
+  document.activeElement.blur()
   sound.unlock()
   screen('race')
   last = performance.now()
   render.loop(frame)
 }
+const seconds = (n) => n.toFixed(2) + ' 秒'
+const signed = (n) => (n > 0 ? '+' : '−') + Math.abs(n).toFixed(2)
 function finish() {
   screen('finished')
-  const key = recordKey()
-  const record = !from && (!settings[key] || race.time < settings[key])
-  if (record) {
-    settings[key] = race.time
-    settings[key + 'Splits'] = race.splits
-    save()
+  const { course, basket, sections, time } = race
+  const previous = bestOf(settings, course, mode())
+  const record = !from && saveRun(settings, course, mode(), race)
+  if (!from) save()
+  $('finalTime').textContent = formatTime(time)
+  $('basketResult').hidden = !basket
+  if (basket) {
+    const count = `${basket.count} / ${course.natas.length} 個`
+    $('basketResult').replaceChildren(text('b', '', basket.boxes), '箱', text('span', '', count))
   }
-  $('finalTime').textContent = formatTime(race.time)
+  $('recordText').className = record ? 'best' : ''
+  $('recordText').textContent = from
+    ? '練習の記録は残りません'
+    : record
+      ? '自己ベスト更新' + (previous.time ? '　' + signed(time - previous.time) + ' 秒' : '')
+      : basket
+        ? `自己ベスト　${previous.basket.boxes} 箱　${previous.basket.count} 個`
+        : '自己ベスト　' + formatTime(previous.time)
+  // A practice run lists only the sections it covered from start to end.
+  const ridden = course.sections.map((section, i) => ({ ...section, ...sections[i] })).filter(({ time }) => !from || time)
+  $('sectionList').hidden = !ridden.length
+  $('sectionList').replaceChildren(
+    ...ridden.map(({ name, target, time, hit }, i) => {
+      const item = document.createElement('li')
+      const painted = tile(name, hit ? 'won' : '')
+      painted.style.setProperty('--i', i)
+      item.append(
+        painted,
+        portuguese('span', '', name),
+        text('b', '', time ? seconds(time) : '--'),
+        text('small', '', '目標 ' + target.toFixed(1)),
+      )
+      if (time) item.append(text('span', 'unseen', hit ? '達成' : '未達成'))
+      return item
+    }),
+  )
   $('topSpeed').textContent = (race.maxSpeed * 3.6).toFixed(1) + ' km/h'
   $('longest').textContent = race.longestAir.toFixed(2) + ' 秒'
   $('jumps').textContent = race.jumps + ' 回'
   $('closeCalls').textContent = race.closeCalls + ' 回'
-  $('recordText').textContent = from
-    ? '区間練習　記録対象外'
-    : record
-      ? '自己ベスト更新！'
-      : 'ベストタイム　' + formatTime(settings[key])
-  dialog(
-    'results',
-    from ? 'PRACTICE　/　PORTO' : 'FINISH　/　PORTO',
-    race.falls ? '完走　復帰 ' + race.falls + ' 回' : '完走！',
-    [
-      ['もう一度走る', start],
-      ['タイトルに戻る', home],
-    ],
-  )
+  dialog('results', course.name, race.falls ? '完走　復帰 ' + race.falls + ' 回' : '完走！', [
+    ['もう一度走る', start],
+    ['タイトルに戻る', home],
+  ])
   sound.tone(1047, 0.35, 0.21)
 }
-function notice(msg, duration = 0.87) {
+// Screen readers get the news at most every 2.5 seconds, the latest one only.
+let spokenAt = -Infinity,
+  speech = 0
+function say(words) {
+  clearTimeout(speech)
+  $('announcer').textContent = ''
+  speech = setTimeout(
+    () => {
+      spokenAt = performance.now()
+      $('announcer').textContent = words
+    },
+    Math.max(100, spokenAt + 2500 - performance.now()),
+  )
+}
+// One message at a time, on a small plate under the direction sign.
+function notice(parts, duration = 1, words) {
   noticeUntil = race.time + duration
-  $('status').textContent = msg
+  const note = text('div', 'note plate white', '')
+  note.append(...parts)
+  $('status').replaceChildren(note)
+  say(words || parts.map((part) => part.textContent ?? part).filter(Boolean).join('、'))
 }
 function strike(side, hard) {
   if (!hard && race.time < impactUntil + 0.27 && impactUntil > 0) return
@@ -310,21 +394,36 @@ function event(name, side) {
   if (name === 'pass') sound.flyby(side, race.player.near, race.player.v)
   if (name === 'split') {
     const i = race.splits.length - 1
-    const delta = race.time - settings[recordKey() + 'Splits']?.[i]
-    if (!from && Number.isFinite(delta)) {
-      const split = (delta > 0 ? '+' : '') + delta.toFixed(2) + ' 秒'
-      notice('CP ' + (i + 1) + '　' + split, 1.5)
+    const delta = race.time - bestOf(settings, race.course, mode()).splits[i]
+    if (!from && !race.basket && Number.isFinite(delta)) {
+      splitUntil = race.time + 1.5
+      $('split').textContent = signed(delta)
+      $('split').className = delta > 0 ? '' : 'ahead'
     }
     sound.tone(784)
     sound.tone(1047, 0.21, 0.16, 0.11)
   }
+  // `side` carries the index for the next three.
+  if (name === 'section') {
+    const { time, hit } = race.sections[side]
+    const { name, target } = race.course.sections[side]
+    if (time) {
+      const result = hit ? text('mark', '', '目標達成') : text('span', '', seconds(time - target) + '届かず')
+      notice([tile(name, hit ? 'won' : ''), portuguese('span', '', name), text('b', '', seconds(time)), result], 2)
+    }
+    if (hit) sound.tone(1319, 0.42, 0.14, 0.2)
+  }
+  if (name === 'nata') sound.nata(side % 6)
+  if (name === 'box') sound.box()
   if (name === 'fall') strike(race.player.strikeSide || 1, true)
   if (name === 'land') sound.impact(1.35 * race.player.bounce)
   if (name === 'bump') strike(side, false)
+  if (name === 'splash') sound.splash(side, Math.min(1, race.player.v / 18))
+  render?.event(name, race.player, side)
 }
 function toggleShake() {
   settings.shake = !settings.shake
-  notice('カメラの揺れ ' + (settings.shake ? 'ON' : 'OFF'))
+  notice(['カメラの揺れ ' + (settings.shake ? 'オン' : 'オフ')])
   save()
   refresh()
 }
@@ -343,13 +442,18 @@ async function start() {
       render = await createRenderer($('world'), { onLost })
       $('engine').textContent = render.backend
     }
-    race = new Descent(event, settings.assist, from)
-    $('mode').textContent = from ? 'PRACTICE' : 'TIME TRIAL'
+    const course = picked()
+    await render.setCourse(course)
+    race = new Descent(event, settings.assist, from, { course, natas: settings.natas })
+    drawInstruments = instruments(course)
+    $('basket').hidden = !settings.natas
+    $('world').setAttribute('aria-label', course.scene + (settings.natas ? 'ナタを集めながら走ります。' : '最速タイムを目指します。'))
+    $('mode').hidden = !from
     elapsed = -3
     readyAt = 0
     previousCount = -1
-    noticeUntil = impactUntil = 0
-    $('status').textContent = ''
+    noticeUntil = splitUntil = impactUntil = 0
+    $('status').replaceChildren()
     screen('race')
     updateHud()
     render(race, settings)
@@ -363,7 +467,7 @@ async function start() {
       e.message === 'GPU'
         ? 'WebGPU と WebGL 2 のどちらも利用できません。ブラウザーのハードウェアアクセラレーションを有効にしてから、再読み込みしてください。'
         : 'コースの読み込みに失敗しました。ページを再読み込みしてください。'
-    dialog('problem', 'URBAN DESCENT', '起動できませんでした', [
+    dialog('problem', '', '起動できませんでした', [
       ['再読み込み', () => location.reload()],
       ['閉じる', home],
     ])
@@ -373,19 +477,28 @@ function updateHud() {
   const count = Math.ceil(readyAt - elapsed)
   if (count !== previousCount) {
     previousCount = count
-    $('countdown').textContent = count > 0 ? count : count === 0 ? 'GO!' : ''
-    if (count >= 0) sound.tone(count ? 490 : 980, count ? 0.17 : 0.46)
+    countdown(count)
   }
   drawInstruments(race, count > 0)
-  $('timer').textContent = formatTime(race.time)
-  $('hints').hidden = elapsed - readyAt > 0.5
+  $('hints').hidden = readyAt > 0 || elapsed > 0.5
   $('vignette').classList.toggle('hit', race.time < impactUntil)
-  if (race.time >= noticeUntil) $('status').textContent = ''
+  $('split').hidden = race.time >= splitUntil
+  if (race.time >= noticeUntil) $('status').replaceChildren()
+}
+// Three tiles turn before the start. Back at a gate the view itself is the cue.
+function countdown(count) {
+  if (count >= 0) sound.tone(count ? 490 : 980, count ? 0.17 : 0.46)
+  const face = count ? tile('', 'turn') : text('div', 'go plate', 'スタート')
+  if (count) face.append(text('b', '', count))
+  $('countdown').replaceChildren(...(readyAt > 0 || count < 0 ? [] : [face]))
 }
 function frame(now) {
-  if (state !== 'race') return
   const dt = Math.max(0, (now - last) * 0.001)
   last = now
+  // The clock and the rider stop at a crash. Sparks and dust fly on until the
+  // rider is back at the gate.
+  if (state === 'crashed') render(race, settings, dt)
+  if (state !== 'race') return
   elapsed += Math.min(0.25, dt)
   // Fixed physics step keeps the collision response stable on slow devices.
   while (race.time + 1 / 120 <= elapsed && !race.player.finish && !race.failure) {
@@ -396,54 +509,51 @@ function frame(now) {
   render(race, settings, dt)
   if (race.failure) {
     screen('crashed')
-    showFailureTimer = setTimeout(showFailure, 530)
+    notice([text('span', '', race.failure), text('mark', '', '＋3 秒')], 0, race.failure + '、3秒加算')
+    showFailureTimer = setTimeout(rejoin, 950)
   } else if (race.player.finish) finish()
 }
-function showFailure() {
-  $('wipeout').textContent =
-    Math.floor(race.player.s) +
-    ' m 地点。' +
-    (race.failure === '飛距離不足'
-      ? '手前から加速してジャンプ台へ。'
+// Back on the bike at the last gate. Nothing to press, one short count.
+function rejoin() {
+  const advice =
+    race.failure === '飛距離不足'
+      ? '手前から加速してジャンプ台へ'
       : race.failure === '着地コースを外れました'
-        ? '踏み切る前にハンドルを正面へ戻そう。'
-        : 'カーブの手前で減速しよう。')
-  dialog('wipeout', 'PORTO　/　' + Math.floor(race.player.s) + ' M', race.failure, [
-    [
-      '直前のゲートから復帰（＋3秒）',
-      () => {
-        race.recover()
-        readyAt = race.time
-        elapsed = readyAt - 2
-        previousCount = -1
-        resume()
-      },
-    ],
-    [from ? '練習をやり直す' : '最初からやり直す', start],
-    ['タイトルに戻る', home],
-  ])
+        ? '踏み切る前にハンドルを正面へ'
+        : 'カーブの手前で減速しよう'
+  race.recover()
+  readyAt = race.time
+  elapsed = readyAt - 0.8
+  previousCount = -1
+  resume()
+  $('world').animate(settings.shake ? { opacity: [0, 1], scale: [1.16, 1] } : { opacity: [0, 1] }, {
+    duration: 750,
+    easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)',
+  })
+  notice([advice], 1.8)
+  if (document.hidden) pause()
 }
 $('dismiss').onclick = back
 panel.oncancel = (e) => {
   e.preventDefault()
   back()
 }
-panel.onclick = (e) => {
-  if (e.target !== panel) return
-  const b = panel.getBoundingClientRect()
-  if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) back()
+// Browsers may close a dialog on the second Esc without asking.
+panel.onclose = () => {
+  if (dialogName && !panel.open) back()
 }
+// Where `closedby` is missing, a press outside the panel closes it from here.
+if (!('closedBy' in HTMLDialogElement.prototype))
+  panel.onclick = (e) => {
+    const b = panel.getBoundingClientRect()
+    if (e.target === panel && (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom)) back()
+  }
 $('start').onclick = start
 $('practice').onclick = () => {
-  const runs = [
-    ['ドウロ川越え', 2378],
-    ['石段と最初のジャンプ', 72],
-    ['鉄橋と屋根越え', 478],
-    ['地下トンネル', 742],
-  ]
-  dialog('training', 'PORTO　/　PRACTICE', '区間練習', [
-    ...runs.map(([name, gate]) => [
-      name + '　' + gate.toLocaleString('ja-JP') + ' m',
+  const { name, practice } = picked()
+  dialog('training', name, '区間練習', [
+    ...practice.map(([place, gate]) => [
+      [place, ' ', text('b', '', gate.toLocaleString('ja-JP') + ' m')],
       () => {
         from = gate
         start()
@@ -464,7 +574,7 @@ addEventListener('keydown', (e) => {
     return
   }
   if (panel.open) return
-  if (state === 'home' && e.code === 'Enter' && document.activeElement === document.body) {
+  if (state === 'home' && e.code === 'Enter' && !document.activeElement.matches('button')) {
     e.preventDefault()
     start()
   } else if (state === 'race') {
@@ -517,7 +627,7 @@ function onLost() {
   refresh()
   $('problem').textContent =
     'GPUの描画が停止しました。もう一度レースを始めるか、ページを再読み込みしてください。記録と設定は残っています。'
-  dialog('problem', 'URBAN DESCENT', '描画が中断されました', [
+  dialog('problem', '', '描画が中断されました', [
     ['タイトルに戻る', home],
     ['再読み込み', () => location.reload()],
   ])

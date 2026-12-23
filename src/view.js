@@ -1,15 +1,20 @@
 import * as T from 'three/webgpu'
 import { oldtown } from './oldtown.js'
+import { valley } from './valley.js'
+import { natas } from './natas.js'
 import { cockpit } from './cockpit.js'
 import { makeRush } from './rush.js'
-import { point, route, curve, riverJump } from './descent.js'
-import { lightAt, pose } from './ride.js'
+import { particles } from './particles.js'
+import { pose } from './ride.js'
 import { clamp } from './utils.js'
 
 // Exposure for the travel blur, a little shorter than one 60 Hz frame.
 const shutter = 1 / 240
 
-export async function createPorto(renderer) {
+// Scenery by course id. A course is built the first time somebody rides it.
+const builders = { porto: oldtown, douro: valley }
+
+export async function createView(renderer) {
   const scene = new T.Scene()
   const camera = new T.PerspectiveCamera(76, 1, 0.045, 500)
   scene.background = new T.Color(0x9aceef)
@@ -22,6 +27,9 @@ export async function createPorto(renderer) {
   const duskFog = new T.Color(0xffb582)
   const smoke = new T.Color(0x151f2c)
   const daylight = sun.color.clone()
+  const skylight = bounce.color.clone(),
+    paving = bounce.groundColor.clone(),
+    torch = lamp.color.clone()
   scene.add(sun, sun.target, bounce, lamp, lamp.target)
   sun.castShadow = true
   sun.shadow.mapSize.set(2048, 2048)
@@ -29,10 +37,35 @@ export async function createPorto(renderer) {
   sun.shadow.bias = -0.00014
   Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 25, bottom: -25, near: 1, far: 150 })
   sun.shadow.camera.updateProjectionMatrix()
-  const update = await oldtown(scene)
+  const stages = new Map()
+  let stage
+  async function setCourse(course) {
+    if (!stages.has(course.id)) {
+      const group = new T.Group()
+      stages.set(course.id, { group, ...(await builders[course.id](group)) })
+      scene.add(group)
+    }
+    stage = stages.get(course.id)
+    for (const each of stages.values()) each.group.visible = each === stage
+    optics.setSky(stage.sky)
+    // Open country is seen much further than the streets of the old town.
+    scene.fogNode = stage.fog ?? null
+    sun.shadow.autoUpdate = true
+    // Shadows are drawn in a box around the rider: metres to each side, and up
+    // and down as the sun sees them.
+    const [wide, tall] = stage.shadow ?? [24, 25]
+    Object.assign(sun.shadow.camera, { left: -wide, right: wide, top: tall, bottom: -tall })
+    sun.shadow.camera.updateProjectionMatrix()
+    sun.shadow.normalBias = 0.015 * (wide / 24) ** 2
+    camera.near = stage.reach?.[0] ?? 0.045
+    camera.far = stage.reach?.[1] ?? 500
+  }
   const handlebars = cockpit()
   camera.coordinateSystem = handlebars.camera.coordinateSystem = renderer.coordinateSystem
   const optics = makeRush(renderer, scene, camera, handlebars.scene, handlebars.camera)
+  const { event, update: stir } = particles(renderer, scene)
+  const bake = natas(scene)
+  let clock = 0
   const sunlight = new T.Vector3()
   // The shutter follows the steady head path. Stair chatter shakes the view
   // but would only flicker the streaks from one frame to the next.
@@ -65,14 +98,15 @@ export async function createPorto(renderer) {
     last = { player: r, time: race.time, held }
   }
 
-  return (race, options, w, h) => {
+  const draw = (race, options, w, h, dt) => {
+    const { point, route, curve } = race.course
     const r = race.player,
       s = r.s,
       p = route(s)
     const shake = options.shake ? 1 : 0
     const rider = pose(r, options.shake)
     const { tuck, bank, reach, pull, push } = rider
-    const light = lightAt(s)
+    const light = race.course.light(s)
     const { tunnel, dusk, shade } = light
     const pedal = r.pedal ? Math.cos(10.7 * race.time) * 0.009 : 0
     const grit = Math.sin(s * 2.91) * 0.38 + Math.sin(s * 4.87) * 0.23 + Math.sin(s * 1.27) * 0.39
@@ -87,7 +121,7 @@ export async function createPorto(renderer) {
     const height = r.y + 1.48 - push * 0.17 - tuck * 0.22 + reach * 0.11
     camera.position.set(pos[0], height + shake * (buzz * 0.75 + pedal), pos[2])
     const dive =
-      r.launch === riverJump ? Math.min(1, Math.max(0, (3.8 - r.flightTime) / 2.5)) * r.airborneBlend : 0
+      r.launch?.big ? Math.min(1, Math.max(0, (3.8 - r.flightTime) / 2.5)) * r.airborneBlend : 0
     const pitch =
       r.lookPitch -
       (0.28 + 0.17 * reach) * dive -
@@ -102,25 +136,35 @@ export async function createPorto(renderer) {
     camera.updateMatrixWorld()
     travel(race, [pos[0], height, pos[2], pitch, -yaw, bank])
 
-    sun.color.copy(daylight).lerp(gold, dusk)
-    sun.intensity = (3.6 + dusk * 0.8) * (1 - tunnel)
-    bounce.intensity = (1.78 - shade * 0.21 - dusk * 0.37) * (1 - 0.94 * tunnel)
-    sunlight.set(27, 41 - dusk * 23, -34)
+    if (stage.weather) stage.weather({ sun, sunlight, bounce, lamp }, light, camera.position.y, clock)
+    else {
+      sun.color.copy(daylight).lerp(gold, dusk)
+      sun.intensity = (3.6 + dusk * 0.8) * (1 - tunnel)
+      bounce.color.copy(skylight)
+      bounce.groundColor.copy(paving)
+      bounce.intensity = (1.78 - shade * 0.21 - dusk * 0.37) * (1 - 0.94 * tunnel)
+      sunlight.set(27, 41 - dusk * 23, -34)
+      scene.fog.color.copy(haze).lerp(duskFog, dusk).lerp(smoke, tunnel)
+      // The exposed river has a deeper view than the old town. Let the haze
+      // clear on the approach so the skyline stays visible through takeoff.
+      const valley = clamp((s - 2320) / 60, 0, 1)
+      scene.fog.density =
+        0.008 - valley * 0.0037 - (1 - valley) * reach * 0.003 - 0.0009 * dive + tunnel * 0.029
+      lamp.color.copy(torch)
+      lamp.intensity = tunnel * 74
+    }
     sun.target.position.fromArray(point(s + 10))
     sun.position.copy(sun.target.position).add(sunlight)
-    scene.fog.color.copy(haze).lerp(duskFog, dusk).lerp(smoke, tunnel)
-    // The exposed river has a deeper view than the old town. Let the haze
-    // clear on the approach so the skyline stays visible through takeoff.
-    const valley = clamp((s - 2320) / 60, 0, 1)
-    scene.fog.density =
-      0.008 - valley * 0.0037 - (1 - valley) * reach * 0.003 - 0.0009 * dive + tunnel * 0.029
-    lamp.intensity = tunnel * 74
     lamp.position.fromArray(point(s + 0.42, r.x, 1.03))
     lamp.target.position.fromArray(point(s + 6.5, r.x * 0.42 + r.steer * 0.6, 0.08))
-    update(camera, s, light)
+    stage.update(camera, s, light, clock, options)
     const steer = clamp(0.155 * r.steer + curve(s) * 1.05 - 0.19 * kick, -0.32, 0.32)
     handlebars.update(r, camera.aspect, shake, steer, buzz + pedal, rider, light, yaw)
     const wall = r.wallSide * Math.max(0, 1 - r.clearance / 0.8) * r.rush
-    optics(options, flow, { dusk, tunnel, wall })
+    clock += Math.min(dt, 0.05)
+    stir(dt, race, camera, light, options)
+    bake(race, clock)
+    optics(options, flow, { dusk, tunnel, shade, wall, clock })
   }
+  return { draw, event, setCourse }
 }

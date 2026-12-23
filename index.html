@@ -3,202 +3,356 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-    <meta name="theme-color" content="#101317" />
+    <meta name="theme-color" content="#0d2258" />
     <meta name="page-type" content="software" />
     <meta name="site-kind" content="gaming" />
-    <title>URBAN DESCENT | ダウンヒル自転車レース</title>
+    <title>Urban Descent | ポルトガルの坂を駆け下りるMTBレース</title>
     <meta
       name="description"
-      content="一人称視点でポルトの街を駆け下りる3Dマウンテンバイクレース。石段や路地を駆け抜けて最速タイムを目指そう。"
+      content="一人称視点でポルトの旧市街とドウロ渓谷を駆け下りる3Dマウンテンバイクレース。区間ごとの目標を破ってタイルを集めよう。"
     />
-    <meta property="og:title" content="URBAN DESCENT" />
-    <meta property="og:description" content="都市の急坂を走る3Dダウンヒル自転車レース" />
+    <meta property="og:title" content="Urban Descent" />
+    <meta property="og:description" content="ポルトの旧市街とドウロ渓谷を駆け下りる3Dマウンテンバイクレース" />
     <meta property="og:image" content="./drop.webp" />
-    <link rel="icon" href="./mark.svg" />
-    <link rel="preload" as="image" href="./drop.webp" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='7' fill='%23f8fbfa'/%3E%3Cg fill='none' stroke='%231b3f99'%3E%3Ccircle cx='24' cy='24' r='19' stroke-width='4' stroke-dasharray='4.3 4.23'/%3E%3Ccircle cx='24' cy='24' r='15.5' stroke-width='5'/%3E%3C/g%3E%3Ccircle cx='24' cy='24' r='6' fill='%23ffc53a' stroke='%231b3f99' stroke-width='2.5'/%3E%3C/svg%3E"
+    />
+    <script>
+      // Only the chosen course's picture loads up front, before the stylesheet can hold it up.
+      window.pictures = { porto: './drop.avif', douro: './valley.avif' }
+      window.covers = new Map()
+      {
+        let course
+        try {
+          course = JSON.parse(localStorage.getItem('ud-settings-1')).course
+        } catch {}
+        if (!pictures[course]) course = 'porto'
+        covers.set(course, Object.assign(new Image(), { alt: '', fetchPriority: 'high', src: pictures[course] }))
+      }
+    </script>
     <link rel="stylesheet" href="./src/style.css" />
   </head>
   <body>
     <svg class="sprites" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <!-- One painted tile per section, named after it. -->
+      <symbol id="tile-se" viewBox="0 0 48 48">
+        <g stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none">
+          <path fill="var(--wash)" d="M18 39V25l6-4.5 6 4.5v14z" />
+          <path fill="currentColor" d="M10.5 39V20h7.5v19zM30 39V20h7.5v19z" />
+          <path fill="var(--wash)" d="M10.5 20a3.75 4.6 0 0 1 7.5 0zM30 20a3.75 4.6 0 0 1 7.5 0z" />
+          <path d="M14.25 15.2v-5M12.4 12h3.7M33.75 15.2v-5M31.9 12h3.7M7.5 39h33" />
+          <circle cx="24" cy="27.6" r="2.9" fill="var(--sun)" />
+          <path fill="currentColor" d="M21.6 39v-3a2.4 2.4 0 0 1 4.8 0v3z" />
+          <path stroke="var(--ground)" stroke-width="2" d="M14.25 25.5v3.4M33.75 25.5v3.4" />
+        </g>
+      </symbol>
+      <symbol id="tile-ponte-de-ferro" viewBox="0 0 48 48">
+        <g stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none">
+          <path fill="var(--wash)" stroke="none" d="M8.5 35C10.5 21 17 16.5 24 16.5S37.5 21 39.5 35H34C32.5 26 29 22 24 22s-8.5 4-10 13z" />
+          <path d="M14 35c1.5-9 5-13 10-13s8.5 4 10 13M12 24.5l4.6 2.9M17.3 18.7l2.3 4.5M24 16.5V22M30.7 18.7l-2.3 4.5M36 24.5l-4.6 2.9" />
+          <path stroke-width="2.7" d="M8.5 35C10.5 21 17 16.5 24 16.5S37.5 21 39.5 35M6.5 15h35" />
+          <path d="M6.5 31h35M19.5 23.5V31M24 22v9M28.5 23.5V31M9 15v7M39 15v7" />
+          <path stroke-width="2.2" stroke="var(--sun)" d="M8 39.5q4-3 8 0t8 0 8 0 8 0" />
+        </g>
+      </symbol>
+      <symbol id="tile-galerias" viewBox="0 0 48 48">
+        <g stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none">
+          <path fill="var(--wash)" d="M9 39.5V25a15 15 0 0 1 30 0v14.5z" />
+          <path d="M9 32h6M9 25h6M11 17.5l5.2 3M16.5 12l3 5.2M24 10v6M31.5 12l-3 5.2M37 17.5l-5.2 3M33 25h6M33 32h6" />
+          <path fill="currentColor" d="M15 39.5V25a9 9 0 0 1 18 0v14.5z" />
+          <path stroke="none" fill="var(--sun)" d="M24 23.5 17.8 39.5h12.4z" />
+          <circle cx="24" cy="22.3" r="2.3" stroke="none" fill="var(--ground)" />
+        </g>
+      </symbol>
+      <symbol id="tile-mercado" viewBox="0 0 48 48">
+        <g stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none">
+          <path d="M11.5 27C11.5 4.5 36.5 4.5 36.5 27" />
+          <circle cx="17.7" cy="24" r="4.7" fill="var(--sun)" />
+          <circle cx="30.3" cy="24" r="4.7" fill="var(--sun)" />
+          <circle cx="24" cy="21" r="5" fill="var(--sun)" />
+          <path fill="currentColor" d="M24 16c.5-3.5 3-4.6 5.6-4.3-.3 2.9-2.3 4.7-5.6 4.3z" />
+          <path fill="var(--wash)" d="M9.5 27.5h29L34.6 39.5H13.4z" />
+          <path d="M11 32h26M12.3 36h23.4M18 27.5l1.3 12M24 27.5v12M30 27.5l-1.3 12" />
+        </g>
+      </symbol>
+      <symbol id="tile-miradouro" viewBox="0 0 48 48">
+        <g stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none">
+          <path fill="var(--sun)" d="M15.5 27a8.5 8.5 0 0 1 17 0z" />
+          <path stroke-width="2.2" d="M24 14V9.5M14.9 17.7l-3.1-3.1M33.1 17.7l3.1-3.1M11.5 25.5H8M36.5 25.5H40" />
+          <path fill="currentColor" d="M8.5 27.5h31v2.6h-31zM8.5 37.5h31v2.2h-31z" />
+          <g fill="var(--wash)">
+            <ellipse cx="13" cy="33.8" rx="2.1" ry="3.1" />
+            <ellipse cx="20.3" cy="33.8" rx="2.1" ry="3.1" />
+            <ellipse cx="27.7" cy="33.8" rx="2.1" ry="3.1" />
+            <ellipse cx="35" cy="33.8" rx="2.1" ry="3.1" />
+          </g>
+        </g>
+      </symbol>
+      <symbol id="tile-muralha" viewBox="0 0 48 48">
+        <g stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none">
+          <path fill="var(--wash)" d="M8 39.5V27h3.2v2.8h3V27H17v12.5zM31 39.5V27h2.8v2.8h3V27H40v12.5z" />
+          <path fill="currentColor" d="M16.5 39.5V18h3.7v3.2h2V18h3.6v3.2h2V18h3.7v21.5z" />
+          <path fill="var(--sun)" d="M24 17V8.5l7.5 2.7L24 14" />
+          <path stroke="none" fill="var(--ground)" d="M20.8 39.5v-6a3.2 3.2 0 0 1 6.4 0v6z" />
+          <path stroke="var(--ground)" stroke-width="2" d="M24 24.5v2.5" />
+          <path d="M8 34.5h9M31 34.5h9" />
+        </g>
+      </symbol>
+      <symbol id="tile-rio-douro" viewBox="0 0 48 48">
+        <g stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none">
+          <path d="M23 31V8.5" stroke-width="2.2" />
+          <path fill="var(--wash)" d="M13 11c5.5 2 14.5 2 20 0 1.7 5 1.7 9.5 0 14.5-5.5-2-14.5-2-20 0 1.5-5 1.5-9.5 0-14.5z" />
+          <path fill="var(--sun)" d="M23 12.5c3.5 0 7-.5 10-1.5 1.7 5 1.7 9.5 0 14.5-3-1.1-6.5-1.5-10-1.5z" />
+          <path fill="currentColor" d="M7.5 28.5c3 1.8 6 2.5 9.5 2.5h12c4.5 0 8-1.5 11-5-.3 6-3.7 10-9.5 10H17c-5.5 0-9-3-9.5-7.5z" />
+          <path stroke-width="2.2" d="M8 40.5q4-3 8 0t8 0 8 0 8 0" />
+        </g>
+      </symbol>
+      <symbol id="tile-capela" viewBox="0 0 48 48">
+        <g stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none">
+          <path fill="var(--wash)" d="M12 39.5V26l12-8.5L36 26v13.5z" />
+          <path fill="var(--ground)" d="M20.5 20v-6.5h7V20L24 17.5z" />
+          <path d="M24 13.5V7.5M21.6 9.8h4.8" />
+          <path stroke-width="2.7" d="M9 28 24 17.5 39 28M8 39.5h32" />
+          <circle cx="24" cy="26.5" r="2.7" fill="var(--sun)" />
+          <path fill="currentColor" d="M20.8 39.5V35a3.2 3.2 0 0 1 6.4 0v4.5z" />
+        </g>
+      </symbol>
+      <symbol id="tile-moinhos" viewBox="0 0 48 48">
+        <g stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none">
+          <path fill="var(--wash)" d="M16.5 39.5 19 21h10l2.5 18.5z" />
+          <path fill="currentColor" d="M22 39.5V34.5h4v5z" />
+          <path fill="currentColor" d="M17.5 22.5 24 13l6.5 9.5z" />
+          <g fill="var(--sun)">
+            <path d="M24 20.5 12.5 9h9.5z" />
+            <path d="M24 20.5 35.5 9v9.5z" />
+            <path d="M24 20.5 35.5 32H26z" />
+            <path d="M24 20.5 12.5 32v-9.5z" />
+          </g>
+          <circle cx="24" cy="20.5" r="1.6" fill="currentColor" />
+          <path d="M10 39.5h28" />
+        </g>
+      </symbol>
+      <symbol id="tile-sobreiral" viewBox="0 0 48 48">
+        <g stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none">
+          <path fill="var(--sun)" d="M20.5 27h7l1.2 12.5h-9.4z" />
+          <path fill="currentColor" d="M24 8.5c4.7 0 7.8 2.3 9 5.2 4.2.3 7 3.3 7 7.1 0 4.2-3.2 7-7.3 7H15.3c-4.1 0-7.3-2.8-7.3-7 0-3.8 2.8-6.8 7-7.1 1.2-2.9 4.3-5.2 9-5.2z" />
+          <path stroke="var(--wash)" stroke-width="2" d="M24 27v-8M24 24l-5-4M24 22l4.5-3.5M13 20.5c.3-1.7 1.5-2.7 3-3M31.5 16.5c1.5 0 2.8.6 3.5 1.7" />
+          <path d="M11 39.5h26" />
+        </g>
+      </symbol>
+      <symbol id="tile-socalcos" viewBox="0 0 48 48">
+        <g stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none">
+          <circle cx="34.5" cy="13.5" r="4.4" fill="var(--sun)" />
+          <path fill="var(--wash)" d="M8 39.5V17c5-3.5 11-3 16 1.5 4.5 4 9.5 6 16 6v15z" />
+          <path stroke-width="2.6" d="M8 17c5-3.5 11-3 16 1.5 4.5 4 9.5 6 16 6M8 25c6-2.7 11-1.6 16 1.7s9.5 4.5 16 4.5M8 33c6-1.7 10.5-1 16 .8s10 2.2 16 2.2M8 39.5h32" />
+          <path stroke-width="3" stroke-dasharray="0 5.2" d="M9.8 21c5-2.2 9.7-1.4 14.2 1.8s9.5 5 15 5.2M9.8 29.2c5-1.6 9.2-.9 14.2 1.2s9.5 3 15 3.2" />
+        </g>
+      </symbol>
+      <symbol id="tile-aldeia" viewBox="0 0 48 48">
+        <g stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none">
+          <path fill="var(--wash)" d="M9.5 39.5V29H20v10.5zM28 39.5V29h10.5v10.5z" />
+          <path fill="currentColor" d="M7.5 29.5 14.5 22l5 5.5V29.5zM40.5 29.5 33.5 22l-5 5.5V29.5z" />
+          <path fill="var(--ground)" d="M18 39.5V21.5h12v18z" />
+          <path fill="currentColor" d="M15.5 22 24 11.5 32.5 22zM22 39.5v-5h4v5z" />
+          <path d="M29 13.5v4" stroke-width="2.7" />
+          <path fill="var(--sun)" d="M22 25.5h4v4h-4zM12.7 32h3.4v3h-3.4zM32 32h3.4v3H32z" />
+          <path d="M7.5 39.5h33" />
+        </g>
+      </symbol>
+      <symbol id="tile-cais" viewBox="0 0 48 48">
+        <g stroke="currentColor" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round" fill="none">
+          <path d="M24 15v23M16.5 20.5h15" />
+          <path d="M10.5 27.5C11 34.5 16.5 38.5 24 38.5s13-4 13.5-11" />
+          <path stroke-width="1.8" fill="currentColor" d="m7.8 31.2 3-6.2 5 4.7zM40.2 31.2l-3-6.2-5 4.7z" />
+          <circle cx="24" cy="11.7" r="3" stroke-width="2.6" fill="var(--sun)" />
+        </g>
+      </symbol>
+      <symbol id="tile-roda" viewBox="0 0 48 48">
+        <g fill="none" stroke="currentColor">
+          <circle cx="24" cy="24" r="18.3" stroke-width="2.6" stroke-dasharray="2.9 2.85" />
+          <circle cx="24" cy="24" r="15.6" stroke-width="3.6" />
+          <g fill="var(--wash)" stroke-width="1.4" stroke-linejoin="round">
+            <path id="petal" d="M24 22c-3.4-3.2-3.4-7.2 0-11 3.4 3.8 3.4 7.8 0 11z" />
+            <use href="#petal" transform="rotate(45 24 24)" />
+            <use href="#petal" transform="rotate(90 24 24)" />
+            <use href="#petal" transform="rotate(135 24 24)" />
+            <use href="#petal" transform="rotate(180 24 24)" />
+            <use href="#petal" transform="rotate(225 24 24)" />
+            <use href="#petal" transform="rotate(270 24 24)" />
+            <use href="#petal" transform="rotate(315 24 24)" />
+          </g>
+          <circle cx="24" cy="24" r="3.2" fill="var(--sun)" stroke-width="1.8" />
+        </g>
+      </symbol>
+      <symbol id="corners" viewBox="0 0 48 48">
+        <g fill="currentColor">
+          <path d="M0 0h8.5A8.5 8.5 0 0 1 0 8.5zM48 0v8.5A8.5 8.5 0 0 1 39.5 0zM48 48h-8.5a8.5 8.5 0 0 1 8.5-8.5zM0 48v-8.5A8.5 8.5 0 0 1 8.5 48z" />
+          <path fill="var(--wash)" d="M0 0h3.8A3.8 3.8 0 0 1 0 3.8zM48 0v3.8A3.8 3.8 0 0 1 44.2 0zM48 48h-3.8a3.8 3.8 0 0 1 3.8-3.8zM0 48v-3.8A3.8 3.8 0 0 1 3.8 48z" />
+        </g>
+      </symbol>
+      <!-- Interface icons -->
+      <symbol id="nata" viewBox="0 0 24 24">
+        <g stroke="none">
+          <path fill="#d9913a" d="M12 .8l1.9 1.3 2.2-.5 1.3 1.9 2.2.4.5 2.2 1.9 1.3-.4 2.2 1.3 1.9-1.3 1.9.4 2.2-1.9 1.3-.5 2.2-2.2.4-1.3 1.9-2.2-.5-1.9 1.3-1.9-1.3-2.2.5-1.3-1.9-2.2-.4-.5-2.2-1.9-1.3.4-2.2L1.1 12l1.3-1.9L2 7.9l1.9-1.3.5-2.2 2.2-.4 1.3-1.9 2.2.5z" />
+          <circle cx="12" cy="12" r="8.7" fill="#f3c678" />
+          <circle cx="12" cy="12" r="7.3" fill="#ffc53a" />
+          <path fill="#8a4b12" d="M9.2 7.6c1.3-.6 2.7-.2 2.6.8-.1 1-1.7.9-2.7 1.3-1 .3-1.2-1.5.1-2.1zM14.7 9.6c1.2-.3 2.2.6 1.9 1.7-.3 1-1.7 1-2.2.2-.4-.7-.4-1.7.3-1.9zM8.3 13c1-.2 1.5.6 1.3 1.5-.2.9-1.3 1.1-1.7.3-.4-.7-.3-1.7.4-1.8zM12.9 14.3c1.3-.5 2.6.1 2.5 1.2-.1 1-1.6 1.3-2.6.9-.9-.4-.9-1.7.1-2.1z" />
+        </g>
+      </symbol>
+      <symbol id="watch" viewBox="0 0 24 24">
+        <circle cx="12" cy="14" r="7.5" />
+        <path d="M12 14V9.8M9.5 2.5h5M12 2.5v4M18 7l1.5-1.5" />
+      </symbol>
       <symbol id="audio" viewBox="0 0 24 24">
-        <path d="m11 4-6 5H2v6h3l6 5z" fill="currentColor" />
-        <path d="M15 8.5a5 5 0 0 1 0 7M18 5a9 9 0 0 1 0 14" />
+        <path d="m11 4.5-5.5 4.7H2.5v5.6h3l5.5 4.7z" fill="currentColor" />
+        <path d="M15 8.8a4.5 4.5 0 0 1 0 6.4M17.9 5.7a9 9 0 0 1 0 12.6" />
       </symbol>
       <symbol id="mute" viewBox="0 0 24 24">
-        <path d="m11 4-6 5H2v6h3l6 5z" fill="currentColor" />
-        <path d="m16 9 6 6m0-6-6 6" />
+        <path d="m11 4.5-5.5 4.7H2.5v5.6h3l5.5 4.7z" fill="currentColor" />
+        <path d="m15.5 9.3 5.5 5.5m0-5.5-5.5 5.5" />
       </symbol>
-      <symbol id="expand" viewBox="0 0 24 24"><path d="M9 3H3v6m0 6v6h6m6 0h6v-6m0-6V3h-6" /></symbol>
-      <symbol id="shrink" viewBox="0 0 24 24"><path d="M3 9h6V3m0 18v-6H3m18 0h-6v6m0-18v6h6" /></symbol>
+      <symbol id="expand" viewBox="0 0 24 24"><path d="M9 3.5H3.5V9M3.5 15v5.5H9M15 20.5h5.5V15M20.5 9V3.5H15" /></symbol>
+      <symbol id="shrink" viewBox="0 0 24 24"><path d="M3.5 9H9V3.5M9 20.5V15H3.5M20.5 15H15v5.5M15 3.5V9h5.5" /></symbol>
       <symbol id="gear" viewBox="0 0 24 24">
-        <path
-          d="m9.6 3 .5-1h3.8l.9 2.5 2.1 1.2 2.5-.5 2 3.5-1.7 2v2.6l1.7 2-2 3.5-2.5-.5-2.1 1.2-.9 2.5h-3.8l-.9-2.5-2.1-1.2-2.5.5-2-3.5 1.7-2v-2.6l-1.7-2 2-3.5 2.5.5 2.1-1.2z"
-        />
-        <circle cx="12" cy="12" r="3.4" />
+        <path d="M10.2 2.8h3.6l.6 2.7 1.9 1.1 2.6-.8 1.8 3.1-2 1.9v2.3l2 1.9-1.8 3.1-2.6-.8-1.9 1.1-.6 2.8h-3.6l-.6-2.8-1.9-1.1-2.6.8L3.3 15l2-1.9v-2.3l-2-1.9 1.8-3.1 2.6.8 1.9-1.1z" />
+        <circle cx="12" cy="12" r="3" />
       </symbol>
-      <symbol id="location" viewBox="0 0 24 24">
-        <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 0 1 16 0Z" />
-        <circle cx="12" cy="10" r="2.8" />
-      </symbol>
-      <symbol id="trophy" viewBox="0 0 24 24">
-        <path
-          d="M7 3h10v6c0 8-10 8-10 0zm0 2H2c0 5 2 7 5.7 7M17 5h5c0 5-2 7-5.7 7M12 15v4m-5 2h10m-8 0 3-3 3 3"
-        />
-      </symbol>
-      <symbol id="chevrons" viewBox="0 0 30 26">
-        <path d="M1 2h7l8 11-8 11H1l8-11zm12 0h7l8 11-8 11h-7l8-11z" fill="currentColor" stroke="none" />
-      </symbol>
-      <symbol id="pad" viewBox="0 0 26 24">
-        <path
-          d="M9 6c-4-1-5.7 0-6.7 5L1 17c-.4 3.5 2.2 4 4.1 2.4L9 16h8l3.9 3.4c1.9 1.6 4.5 1.1 4.1-2.4l-1.3-6c-1-5-2.7-6-6.7-5zM6 11h5M8.5 8.5v5M17 12h.1M20 10h.1"
-        />
-      </symbol>
-      <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5" /></symbol>
-      <symbol id="pause" viewBox="0 0 24 24">
-        <path d="M8 5v14M16 5v14" stroke-width="4" stroke-linecap="square" />
-      </symbol>
+      <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6" /></symbol>
+      <symbol id="pause" viewBox="0 0 24 24"><path d="M8.5 6v12M15.5 6v12" stroke-width="3.6" /></symbol>
       <symbol id="camera" viewBox="0 0 24 24">
-        <path d="M2 8h4l2-3h8l2 3h4v12H2z" />
-        <circle cx="12" cy="13" r="4" />
+        <path d="M7.5 6h9v12h-9z" />
+        <path d="M4.6 8.4 2.8 12l1.8 3.6M19.4 8.4l1.8 3.6-1.8 3.6" />
       </symbol>
       <symbol id="flag" viewBox="0 0 24 24">
-        <path d="M4 22V3h16v12H4" />
-        <path
-          fill="currentColor"
-          stroke="none"
-          d="M4 3h4v4H4zm8 0h4v4h-4zM8 7h4v4H8zm8 0h4v4h-4zM4 11h4v4H4zm8 0h4v4h-4z"
-        />
+        <path d="M5 21.5v-18h14.5v10.5H5" />
+        <path fill="currentColor" stroke="none" d="M5 3.5h3.7v3.5H5zm7.3 0H16v3.5h-3.7zM8.7 7h3.6v3.5H8.7zM16 7h3.5v3.5H16zM5 10.5h3.7V14H5zm7.3 0H16V14h-3.7z" />
       </symbol>
-      <symbol id="arrow" viewBox="0 0 24 24"><path d="m15 4-8 8 8 8" stroke-width="3" /></symbol>
-      <symbol id="slope" viewBox="0 0 24 24"><path d="m3 6 18 14H3zM13 4l8 6m0-5v5h-5" /></symbol>
-      <symbol id="route" viewBox="0 0 24 24">
-        <circle cx="5" cy="18.5" r="2.5" />
-        <circle cx="19" cy="5.5" r="2.5" />
-        <path d="M7.5 18.5H17a3.25 3.25 0 0 0 0-6.5H7a3.25 3.25 0 0 1 0-6.5h9.5" />
-      </symbol>
-      <symbol id="bend" viewBox="0 0 24 24">
-        <path d="M4 21v-6a7 7 0 0 1 7-7h9m-5-5 5 5-5 5" stroke-width="3" />
-      </symbol>
+      <symbol id="arrow" viewBox="0 0 24 24"><path d="m14.5 5-7 7 7 7" stroke-width="3.2" /></symbol>
+      <symbol id="bend" viewBox="0 0 24 24"><path d="M4 20.5v-5a7 7 0 0 1 7-7h8.5M14.5 3.5l5 5-5 5" stroke-width="3" /></symbol>
       <symbol id="jump" viewBox="0 0 24 24">
-        <path d="m2 18 8-5v5zM19 18h3M9 10c4-6 9-5 12-1m-4 1 4-1-1-4" />
+        <path d="M2 19.5h4.5l5-4.5v4.5z" fill="currentColor" />
+        <path d="M8.5 9.5c3.5-6 9.5-5.5 12 1M21.5 5.5l-1 5-4.8-1.5M17 19.5h5" stroke-width="2.4" />
       </symbol>
       <symbol id="tunnel" viewBox="0 0 24 24">
-        <path d="M2 20V12a10 10 0 0 1 20 0v8h-4v-8a6 6 0 0 0-12 0v8zM10 21l1-7m3 7-1-7" />
+        <path d="M3 20.5V12a9 9 0 0 1 18 0v8.5h-4.5V12a4.5 4.5 0 0 0-9 0v8.5z" fill="currentColor" />
+      </symbol>
+      <symbol id="check" viewBox="0 0 24 24"><path d="m5 12.5 4.7 4.7L19.5 7.5" stroke-width="3" /></symbol>
+      <symbol id="drag" viewBox="0 0 24 24">
+        <path d="M6 8.5 2.5 12 6 15.5M18 8.5l3.5 3.5-3.5 3.5M3 12h5.5M15.5 12H21" />
+        <circle cx="12" cy="12" r="2.3" fill="currentColor" />
       </symbol>
     </svg>
     <div id="game" data-state="home">
       <header>
-        <div class="brand"><img src="./mark.svg" width="54" height="36" alt="" />DOWNHILL <b>MTB</b></div>
-        <div class="tools" role="group" aria-label="ゲーム設定と表示">
-          <button class="icon" id="sound" aria-label="効果音" title="効果音" aria-pressed="true">
+        <div class="tools" role="group" aria-label="設定と表示">
+          <button class="icon plate" id="sound" aria-label="効果音" title="効果音" aria-pressed="true">
             <svg aria-hidden="true"><use href="#audio" /></svg>
           </button>
-          <button class="icon" id="settings" aria-label="設定" title="設定">
-            <svg><use href="#gear" /></svg>
+          <button class="icon plate" id="settings" aria-label="設定" title="設定">
+            <svg aria-hidden="true"><use href="#gear" /></svg>
           </button>
-          <button class="icon" id="full" aria-label="全画面表示" title="全画面表示">
-            <svg><use href="#expand" /></svg>
+          <button class="icon plate" id="full" aria-label="全画面表示" title="全画面表示">
+            <svg aria-hidden="true"><use href="#expand" /></svg>
           </button>
-          <button class="icon" id="view" aria-label="カメラの揺れ (C)" title="カメラの揺れ (C)" hidden>
-            <svg><use href="#camera" /></svg>
+          <button class="icon plate" id="view" aria-label="カメラの揺れ" title="カメラの揺れ (C)" hidden>
+            <svg aria-hidden="true"><use href="#camera" /></svg>
           </button>
-          <button class="icon" id="stop" aria-label="一時停止" title="一時停止 (Esc)" hidden>
-            <svg><use href="#pause" /></svg>
+          <button class="icon plate" id="stop" aria-label="一時停止" title="一時停止 (Esc)" hidden>
+            <svg aria-hidden="true"><use href="#pause" /></svg>
           </button>
         </div>
       </header>
       <main>
-        <section id="home" class="hero" data-enter aria-label="タイトル">
-          <img class="cover" src="./drop.webp" alt="" fetchpriority="high" />
-          <div class="wrap">
-            <div class="menu hero-text">
-              <div class="event-name"><i aria-hidden="true"></i> タイムアタック</div>
-              <h1 lang="en" aria-label="Urban Descent">URBAN <span>DESCENT</span></h1>
-              <div class="course">
-                <span
-                  ><svg><use href="#location" /></svg>PORTO</span
-                >
-                <i></i
-                ><span
-                  ><svg><use href="#route" /></svg><b id="distance">2.6 km</b></span
-                >
-                <i></i
-                ><span
-                  ><svg><use href="#slope" /></svg><b id="elevation">−650 m</b></span
-                >
-              </div>
-              <div class="actions">
-                <button id="start" class="action primary">
-                  <span
-                    >レース開始<svg><use href="#chevrons" /></svg
-                  ></span>
-                </button>
-                <button id="help" class="action ghost">
-                  <span
-                    ><svg><use href="#pad" /></svg>操作方法</span
-                  >
-                </button>
+        <section id="home">
+          <div id="covers"></div>
+          <h1 id="sign" lang="en" aria-label="Urban Descent">
+            <svg viewBox="0 0 384 192" aria-hidden="true">
+              <path fill="var(--glaze)" d="M0 0h384v192H0z" />
+              <path fill="var(--wash)" opacity=".16" d="M144 0h48v48h-48zM336 0h48v48h-48zM0 48h48v48h-48zM240 48h48v48h-48zM96 96h48v48h-48zM48 144h48v48h-48zM192 144h48v48h-48zM288 144h48v48h-48z" />
+              <path fill="var(--wash)" opacity=".3" d="M48 0h48v48h-48zM288 0h48v48h-48zM144 48h48v48h-48zM192 96h48v48h-48zM336 96h48v48h-48zM0 144h48v48h-48z" />
+              <g fill="none" stroke="var(--cobalt)">
+                <path stroke-width="4" d="M23 9H361a14 14 0 0 0 14 14V169a14 14 0 0 0 -14 14H23a14 14 0 0 0 -14 -14V23a14 14 0 0 0 14 -14z" />
+                <path stroke-width="1.4" d="M26.5 14.5H357.5a12 12 0 0 0 12 12V165.5a12 12 0 0 0 -12 12H26.5a12 12 0 0 0 -12 -12V26.5a12 12 0 0 0 12 -12z" />
+              </g>
+              <g fill="var(--sun)" stroke="var(--cobalt)" stroke-width="2.4">
+                <circle cx="9.5" cy="9.5" r="4.6" />
+                <circle cx="374.5" cy="9.5" r="4.6" />
+                <circle cx="374.5" cy="182.5" r="4.6" />
+                <circle cx="9.5" cy="182.5" r="4.6" />
+              </g>
+              <g fill="var(--cobalt)" transform="translate(39.5 0) scale(0.9)">
+                <path transform="translate(0 98.9)" d="M20.1 -24.5Q20.1 -20.2 21.3 -17.2Q22.4 -14.1 24.4 -12.2Q26.3 -10.2 28.8 -9.3Q31.3 -8.4 33.9 -8.4Q36.1 -8.4 38.5 -9.3Q40.8 -10.2 42.8 -12.2Q44.8 -14.1 46.1 -17.1Q47.4 -20.1 47.5 -24.3Q47.6 -27.3 47.7 -30.9Q47.7 -34.5 47.7 -40.2Q47.7 -47.4 47.6 -54.5Q47.5 -61.5 47.2 -69L61.5 -70Q61.2 -67 61.1 -63.9Q60.9 -60.7 60.9 -57Q60.8 -53.2 60.8 -48.6Q60.7 -43.9 60.7 -37.9L60.7 -24.9Q60.7 -18.7 58.5 -13.9Q56.2 -9 52.5 -5.7Q48.7 -2.3 43.7 -0.6Q38.7 1.2 33.2 1.2Q27.7 1.2 22.9 -0.6Q18.1 -2.4 14.6 -5.8Q11 -9.1 9 -14Q6.9 -18.8 6.9 -24.9Q6.9 -27.8 7 -31.5Q7.1 -35.1 7.1 -40.2Q7.1 -47.4 7 -54.5Q6.9 -61.5 6.6 -69L20.9 -70Q20.6 -67 20.5 -63.9Q20.3 -60.7 20.2 -57Q20.1 -53.2 20.1 -48.6Q20.1 -43.9 20.1 -37.9ZM80.8 -51.8Q82.9 -48.5 84.1 -46.1Q85.3 -43.6 85.8 -40.9Q86.8 -42.4 88.3 -44.2Q89.8 -45.9 91.7 -47.5Q93.6 -49 95.9 -50.2Q98.2 -51.4 100.8 -51.8L101.7 -37.6Q96.8 -37.6 92.6 -36.8Q88.4 -35.9 86.6 -33.9Q86.7 -32 86.7 -29.8Q86.7 -27.5 86.7 -24.7Q86.7 -21.5 86.8 -17.9Q86.9 -14.2 87.1 -10.9Q87.2 -7.5 87.4 -4.6Q87.6 -1.7 87.8 -0L73.7 -0Q73.8 -2.1 73.9 -4.9Q74 -7.7 74.1 -10.7Q74.2 -13.7 74.3 -16.9Q74.3 -20 74.3 -22.9Q74.3 -27.5 74.1 -30.5Q73.9 -33.4 73.3 -35.6Q72.7 -37.7 71.7 -39.5Q70.7 -41.3 69.1 -43.7ZM123.2 -77Q122.9 -73.8 122.8 -70.4Q122.6 -66.9 122.6 -62.9Q122.5 -58.8 122.5 -53.9Q122.4 -49 122.4 -43Q125.4 -46 129.5 -48.6Q133.6 -51.2 138.6 -51.2Q141 -51.2 143.4 -50.3Q145.7 -49.4 147.5 -47Q149.3 -44.6 150.4 -40.5Q151.5 -36.4 151.5 -30Q151.5 -22.2 150 -16.4Q148.4 -10.5 145.6 -6.6Q142.7 -2.7 138.8 -0.8Q134.9 1.2 130.1 1.2Q125.7 1.2 122.6 -0.6Q119.5 -2.3 117.1 -5.2L113.4 -0L108.1 -0Q109.3 -4.6 109.7 -14.6Q110 -24.6 110 -41.4Q110 -49.9 109.9 -58.5Q109.8 -67 109.5 -76ZM131.8 -39.7Q128.9 -39.7 126.6 -38.9Q124.2 -38 122.4 -36.8Q122.4 -28.4 122.4 -22.1Q122.4 -15.8 122.5 -10.3Q125 -5.8 129.5 -5.8Q133.9 -5.8 136.3 -11.1Q138.6 -16.4 138.6 -26.8Q138.6 -30.9 138.1 -33.4Q137.6 -35.9 136.7 -37.3Q135.8 -38.7 134.6 -39.2Q133.3 -39.7 131.8 -39.7ZM171.6 1.2Q165.3 1.2 161.5 -3.1Q157.6 -7.4 157.6 -14.3Q157.6 -21.5 161.8 -25.8Q166 -30.1 173 -30.1Q175.9 -30.1 178.8 -29.3Q181.7 -28.5 184 -27L184 -32.6Q184 -37.3 182.2 -39.2Q180.4 -41.1 176 -41.1Q173 -41.1 169.7 -40.4Q166.3 -39.6 164.3 -38.5L161.2 -48.1Q162.7 -48.7 164.8 -49.3Q166.9 -49.9 169.3 -50.3Q171.7 -50.7 174.2 -51Q176.7 -51.2 178.8 -51.2Q196.4 -51.2 196.4 -34Q196.4 -32.5 196.3 -29.6Q196.1 -26.7 196 -23.6Q195.8 -20.4 195.7 -17.7Q195.5 -15 195.5 -13.9Q195.5 -11.6 196.2 -10.6Q196.9 -9.6 198.8 -9.6Q200.1 -9.6 201.8 -10L200.2 -0.4Q198.6 0.1 197.3 0.4Q195.9 0.7 194.5 0.7Q190.8 0.7 188.3 -1.4Q185.8 -3.4 185.3 -7.2Q183.3 -3.3 179.7 -1.1Q176.1 1.2 171.6 1.2ZM176.4 -8Q179.6 -8 181.9 -10.3Q184.1 -12.6 184.1 -16.1Q184.1 -19.1 182.3 -20.9Q180.5 -22.7 177.3 -22.7Q174 -22.7 172.1 -20.7Q170.2 -18.7 170.2 -15.2Q170.2 -11.9 171.9 -10Q173.5 -8 176.4 -8ZM217.1 -51.2Q219.1 -48.3 220.3 -46.1Q221.5 -43.9 222.1 -41.6Q223.6 -43.2 225.5 -45Q227.4 -46.7 229.6 -48.1Q231.7 -49.4 234.2 -50.3Q236.7 -51.2 239.4 -51.2Q241.9 -51.2 244.3 -50.3Q246.6 -49.4 248.4 -47.3Q250.2 -45.2 251.3 -41.6Q252.4 -38 252.4 -32.6Q252.4 -31.2 252.4 -28.5Q252.3 -25.8 252.2 -22.8Q252.1 -19.7 252.1 -16.9Q252 -14.1 252 -12.6Q252 -9.3 252.5 -6.3Q252.9 -3.2 254 -1.2L240.1 1.2Q239.4 -1.1 239.3 -3.8Q239.1 -6.5 239.1 -8.5Q239.1 -11.3 239.3 -14.3Q239.4 -17.2 239.6 -20Q239.7 -22.7 239.9 -25.2Q240 -27.6 240 -29.4Q240 -35.3 238 -37.5Q236 -39.7 232.5 -39.7Q229.6 -39.7 227.2 -38.8Q224.7 -37.9 222.8 -36.6Q223 -34.7 223 -32.4Q223 -30.1 223 -27.1Q223 -22.5 223 -18.8Q223 -15.1 223.1 -11.9Q223.1 -8.7 223.2 -5.9Q223.2 -3 223.3 -0L209.8 -0Q209.9 -2.4 210 -5.4Q210.1 -8.4 210.3 -11.8Q210.4 -15.1 210.5 -18.7Q210.6 -22.2 210.6 -25.5Q210.6 -29.4 210.4 -31.9Q210.2 -34.3 209.6 -36.2Q209 -38 208 -39.6Q207 -41.1 205.4 -43.1Z" />
+                <path transform="translate(0 184.4)" d="M7.4 -69Q11.4 -69.8 17.3 -70.5Q23.1 -71.2 30.1 -71.2Q38 -71.2 44.2 -68.8Q50.3 -66.3 54.6 -61.8Q58.9 -57.3 61.2 -50.9Q63.4 -44.5 63.4 -36.7Q63.4 -28.5 60.9 -21.6Q58.3 -14.6 53.7 -9.6Q49 -4.5 42.5 -1.7Q36 1.2 28 1.2Q21.1 1.2 15.8 0.9Q10.4 0.5 7.1 -0Q7.2 -4.8 7.4 -8.5Q7.5 -12.1 7.6 -16.1Q7.7 -20 7.8 -25.1Q7.9 -30.2 7.9 -37.9Q7.9 -45.6 7.8 -53.3Q7.7 -60.9 7.4 -69ZM28.7 -62.2Q27 -62.2 25.1 -61.9Q23.1 -61.5 21.1 -61Q20.9 -56.2 20.9 -50.2Q20.9 -44.2 20.9 -35.6Q20.9 -26.7 20.9 -20.2Q20.9 -13.7 21 -8Q23.1 -7 25.6 -7Q30.7 -7 35.2 -8.6Q39.6 -10.2 42.9 -13.7Q46.2 -17.2 48.1 -22.7Q50 -28.1 50 -35.9Q50 -43.5 48.6 -48.6Q47.1 -53.6 44.3 -56.7Q41.5 -59.7 37.6 -61Q33.6 -62.2 28.7 -62.2ZM83.6 -22.6Q84.1 -15 86.7 -12Q89.3 -8.9 94.6 -8.9Q98.6 -8.9 102.2 -10.1Q105.7 -11.3 108 -12.3L108 -4Q104.8 -1.1 100 0.1Q95.2 1.2 90.7 1.2Q87 1.2 83.4 0.3Q79.8 -0.6 77 -3.2Q74.1 -5.7 72.4 -10.3Q70.6 -14.8 70.6 -22.2Q70.6 -29.5 72.4 -35Q74.2 -40.4 77.4 -44Q80.5 -47.6 84.8 -49.4Q89 -51.2 94 -51.2Q99.1 -51.2 102.4 -49.5Q105.6 -47.7 107.5 -45Q109.3 -42.3 110 -39Q110.6 -35.7 110.6 -32.6Q110.6 -29.4 110.2 -26.8Q109.7 -24.2 109 -22.6ZM92.2 -43.9Q88.3 -43.9 86.2 -40.6Q84 -37.2 83.6 -30L100.1 -30Q100.1 -30.4 100.2 -31Q100.2 -31.6 100.2 -32.1Q100.2 -33.7 99.9 -35.8Q99.6 -37.8 98.7 -39.6Q97.8 -41.4 96.3 -42.7Q94.7 -43.9 92.2 -43.9ZM134.2 -9.4Q137 -9.4 138.2 -10.5Q139.4 -11.6 139.4 -13.6Q139.4 -14.9 139 -15.8Q138.5 -16.7 137.6 -17.4Q136.6 -18.1 135.1 -18.8Q133.6 -19.4 131.5 -20.2Q129.1 -21.1 126.7 -22.2Q124.2 -23.3 122.3 -25Q120.3 -26.7 119.1 -29.4Q117.9 -32.1 117.9 -36.2Q117.9 -41 119.8 -44Q121.6 -46.9 124.3 -48.5Q127 -50.1 130.1 -50.7Q133.2 -51.2 135.8 -51.2Q138.7 -51.2 142.1 -50.7Q145.5 -50.2 147.8 -49.3L147.8 -38.7Q146.1 -39.3 144.2 -39.8Q142.3 -40.2 140.5 -40.5Q138.7 -40.8 137.1 -41Q135.5 -41.1 134.5 -41.1Q128.1 -41.1 128.1 -36.7Q128.1 -33.6 130.9 -32.1Q133.7 -30.5 137.8 -29Q140.3 -28.1 142.5 -27Q144.7 -25.8 146.4 -24.1Q148 -22.3 149 -19.7Q149.9 -17.1 149.9 -13.4Q149.9 -5.8 145.7 -2.3Q141.5 1.2 134.8 1.2Q131.2 1.2 126.9 0.2Q122.6 -0.8 118.4 -2.9L118 -14.2Q119.3 -13.3 121.3 -12.5Q123.3 -11.6 125.6 -11Q127.9 -10.3 130.2 -9.9Q132.4 -9.4 134.2 -9.4ZM156.8 -21.7Q156.8 -29.2 158.5 -34.8Q160.1 -40.3 163.1 -44Q166.1 -47.6 170.2 -49.4Q174.2 -51.2 179 -51.2Q182.1 -51.2 184.2 -50.7Q186.2 -50.1 188.7 -50.1Q189.8 -50.1 190.8 -50.3Q191.8 -50.5 193.8 -51.1L194.9 -31.7L185.1 -30.4Q185.2 -31.4 185.3 -32.3Q185.3 -33.1 185.3 -34.1Q185.3 -39.6 183.4 -42Q181.4 -44.3 179.2 -44.3Q174.4 -44.3 172.1 -39.3Q169.8 -34.3 169.8 -24.6Q169.8 -16.4 172.5 -12.8Q175.1 -9.2 180.2 -9.2Q183.7 -9.2 187.2 -10.5Q190.6 -11.7 193.2 -12.8L193.2 -4Q190 -1.1 185.6 0.1Q181.1 1.2 176.5 1.2Q172.8 1.2 169.3 0.3Q165.7 -0.6 163 -3.1Q160.2 -5.5 158.5 -10Q156.8 -14.5 156.8 -21.7ZM214.8 -22.6Q215.3 -15 217.9 -12Q220.5 -8.9 225.8 -8.9Q229.8 -8.9 233.4 -10.1Q236.9 -11.3 239.2 -12.3L239.2 -4Q236 -1.1 231.2 0.1Q226.4 1.2 221.9 1.2Q218.2 1.2 214.6 0.3Q211 -0.6 208.2 -3.2Q205.3 -5.7 203.6 -10.3Q201.8 -14.8 201.8 -22.2Q201.8 -29.5 203.6 -35Q205.4 -40.4 208.6 -44Q211.7 -47.6 216 -49.4Q220.2 -51.2 225.2 -51.2Q230.3 -51.2 233.6 -49.5Q236.8 -47.7 238.7 -45Q240.5 -42.3 241.2 -39Q241.8 -35.7 241.8 -32.6Q241.8 -29.4 241.4 -26.8Q240.9 -24.2 240.2 -22.6ZM223.4 -43.9Q219.5 -43.9 217.4 -40.6Q215.2 -37.2 214.8 -30L231.3 -30Q231.3 -30.4 231.4 -31Q231.4 -31.6 231.4 -32.1Q231.4 -33.7 231.1 -35.8Q230.8 -37.8 229.9 -39.6Q229 -41.4 227.5 -42.7Q225.9 -43.9 223.4 -43.9ZM258.7 -51.2Q260.7 -48.3 261.9 -46.1Q263.1 -43.9 263.7 -41.6Q265.2 -43.2 267.1 -45Q269 -46.7 271.2 -48.1Q273.3 -49.4 275.8 -50.3Q278.3 -51.2 281 -51.2Q283.5 -51.2 285.9 -50.3Q288.2 -49.4 290 -47.3Q291.8 -45.2 292.9 -41.6Q294 -38 294 -32.6Q294 -31.2 294 -28.5Q293.9 -25.8 293.8 -22.8Q293.7 -19.7 293.7 -16.9Q293.6 -14.1 293.6 -12.6Q293.6 -9.3 294.1 -6.3Q294.5 -3.2 295.6 -1.2L281.7 1.2Q281 -1.1 280.9 -3.8Q280.7 -6.5 280.7 -8.5Q280.7 -11.3 280.9 -14.3Q281 -17.2 281.2 -20Q281.3 -22.7 281.5 -25.2Q281.6 -27.6 281.6 -29.4Q281.6 -35.3 279.6 -37.5Q277.6 -39.7 274.1 -39.7Q271.2 -39.7 268.8 -38.8Q266.3 -37.9 264.4 -36.6Q264.6 -34.7 264.6 -32.4Q264.6 -30.1 264.6 -27.1Q264.6 -22.5 264.6 -18.8Q264.6 -15.1 264.7 -11.9Q264.7 -8.7 264.8 -5.9Q264.8 -3 264.9 -0L251.4 -0Q251.5 -2.4 251.6 -5.4Q251.7 -8.4 251.9 -11.8Q252 -15.1 252.1 -18.7Q252.2 -22.2 252.2 -25.5Q252.2 -29.4 252 -31.9Q251.8 -34.3 251.2 -36.2Q250.6 -38 249.6 -39.6Q248.6 -41.1 247 -43.1ZM301.1 -49.2Q304.4 -49.4 306.5 -50.4Q308.6 -51.3 310 -53.2Q311.3 -55 312.2 -58Q313.1 -61 314 -65.2L323.3 -67.9Q322.4 -62.4 321.9 -58.2Q321.4 -54 321 -50L331.8 -50L330.9 -41.5L320.5 -42.2Q320.1 -36.2 320 -31.2Q319.8 -26.1 319.8 -22.5Q319.8 -18.4 320.1 -16Q320.3 -13.5 320.9 -12.2Q321.4 -10.8 322.4 -10.4Q323.3 -9.9 324.8 -9.9Q326.8 -9.9 328.7 -10.5Q330.6 -11 331.9 -11.8L330.4 -1.4Q328 -0.1 325.9 0.6Q323.8 1.2 320.9 1.2Q317.6 1.2 315.1 0.2Q312.6 -0.8 311 -3.2Q309.3 -5.5 308.5 -9.3Q307.7 -13 307.7 -18.4Q307.7 -22.9 308.2 -29.4Q308.6 -35.9 309.1 -42.9L301.8 -42.9Z" />
+              </g>
+              <path fill="var(--wash)" stroke="var(--cobalt)" stroke-width="3.6" stroke-linejoin="round" d="M279 89V54H298V65.7H317V77.4H336V89z" />
+              <use href="#tile-roda" x="296" y="21.8" width="46" height="46" color="var(--cobalt)" />
+              <path fill="none" stroke="var(--grout)" stroke-width="1.1" d="M48 0V192M96 0V192M144 0V192M192 0V192M240 0V192M288 0V192M336 0V192M0 48H384M0 96H384M0 144H384" />
+            </svg>
+            <span class="blanks" aria-hidden="true"><i style="--d:0"></i><i style="--d:1"></i><i style="--d:2"></i><i style="--d:3"></i><i style="--d:4"></i><i style="--d:5"></i><i style="--d:6"></i><i style="--d:7"></i><i style="--d:1"></i><i style="--d:2"></i><i style="--d:3"></i><i style="--d:4"></i><i style="--d:5"></i><i style="--d:6"></i><i style="--d:7"></i><i style="--d:8"></i><i style="--d:2"></i><i style="--d:3"></i><i style="--d:4"></i><i style="--d:5"></i><i style="--d:6"></i><i style="--d:7"></i><i style="--d:8"></i><i style="--d:9"></i><i style="--d:3"></i><i style="--d:4"></i><i style="--d:5"></i><i style="--d:6"></i><i style="--d:7"></i><i style="--d:8"></i><i style="--d:9"></i><i style="--d:10"></i></span>
+          </h1>
+          <div id="menu">
+            <fieldset id="courses">
+              <legend class="unseen">コース</legend>
+            </fieldset>
+            <fieldset id="modes">
+              <legend class="unseen">モード</legend>
+              <label class="plate">
+                <input type="radio" name="mode" value="time" />
+                <svg aria-hidden="true"><use href="#watch" /></svg>タイムアタック
+              </label>
+              <label class="plate">
+                <input type="radio" name="mode" value="natas" />
+                <svg aria-hidden="true"><use href="#nata" /></svg>ナタ集め
+              </label>
+            </fieldset>
+            <div class="actions">
+              <button id="start" class="button primary plate">レース開始</button>
+              <div class="more">
+                <button id="practice" class="button plate">区間練習</button>
+                <button id="help" class="button plate">操作方法</button>
               </div>
             </div>
-            <footer class="course-footer">
-              <div class="record">
-                <svg><use href="#trophy" /></svg><span>ベストタイム</span><strong id="best">--:--.---</strong>
-              </div>
-              <button id="practice" aria-label="区間練習を選ぶ">
-                <svg viewBox="0 0 180 46" aria-hidden="true">
-                  <path id="profileArea" />
-                  <path id="profileLine" />
-                  <g id="profileDots" />
-                </svg>
-                <span
-                  >区間練習 <svg><use href="#chevrons" /></svg
-                ></span>
-              </button>
-            </footer>
           </div>
         </section>
         <canvas
           id="world"
           role="img"
-          aria-label="ポルトのタイムアタック。狭い路地や石段を駆け下り、最速タイムを目指します。"
+          aria-label="ポルトの旧市街。狭い路地や石段を駆け下り、最速タイムを目指します。"
           hidden
         ></canvas>
         <div id="vignette" hidden></div>
         <div id="hud" hidden>
-          <div class="dash">
-            <div class="race-label"><i></i><span id="mode">TIME TRIAL</span><b id="gateCount"></b></div>
-            <strong id="timer">00:00.000</strong>
-            <div class="track"><i id="progress"></i></div>
-            <div class="run-info"><span id="percent"></span><span id="remaining"></span></div>
+          <div id="ride">
+            <div class="clock">
+              <strong id="timer"><span>00:00</span><small>.000</small></strong>
+              <span id="split" hidden></span>
+              <span id="mode" hidden>練習</span>
+            </div>
+            <div id="tiles" aria-hidden="true"></div>
+            <p class="goal"><span id="district" lang="pt"></span> <span id="goal"></span></p>
           </div>
           <div id="map">
             <svg viewBox="0 0 128 128" aria-hidden="true">
-              <defs>
-                <clipPath id="boundary"><circle cx="64" cy="64" r="60" /></clipPath>
-                <pattern id="mesh" width="15" height="15" patternUnits="userSpaceOnUse">
-                  <path d="M15 0H0V15" stroke="#fff" opacity=".13" stroke-width="1" />
-                </pattern>
-              </defs>
-              <circle cx="64" cy="64" r="61" fill="#0b1017d9" stroke="#fff7" stroke-width="1" />
-              <circle cx="64" cy="64" r="60" fill="url(#mesh)" stroke="none" />
-              <g clip-path="url(#boundary)">
-                <g id="mapWorld"><polyline id="mapLine" stroke="#ff6427" stroke-width="3.5" /></g>
-                <path id="pointer" d="M0-10 8 9 0 5-8 9Z" fill="#fffef2" stroke="#141415" />
-              </g>
-              <path d="M64 1v6m0 114v6M1 64h6m114 0h6" stroke="#fff" stroke-width="2" />
+              <defs><polyline id="mapLine" /></defs>
+              <g id="mapWorld"><use href="#mapLine" class="casing" /><use href="#mapLine" class="road" /></g>
+              <path id="pointer" d="M0-11 8.5 9 0 5-8.5 9z" />
             </svg>
-            <span id="district"></span>
+            <span id="remaining"></span>
           </div>
           <div id="speedo">
-            <div><strong id="speed">0</strong><span>KM/H</span></div>
-            <div class="tach"><i id="pace"></i></div>
-            <b id="stance"></b>
+            <strong id="speed">0</strong>
+            <span class="under"><span>km/h</span><b id="stance"></b></span>
           </div>
-          <div id="cue" hidden>
-            <svg><use id="cueIcon" /></svg><span id="cueText"></span><b id="cueValue"></b>
+          <div id="basket" hidden>
+            <span id="nataBox" aria-hidden="true"><i><svg><use href="#nata" /></svg></i><i><svg><use href="#nata" /></svg></i><i><svg><use href="#nata" /></svg></i><i><svg><use href="#nata" /></svg></i><i><svg><use href="#nata" /></svg></i><i><svg><use href="#nata" /></svg></i></span>
+            <span class="count"><b id="boxCount"><span>0</span>箱</b><span id="nataCount"></span></span>
+          </div>
+          <div id="cue" class="plate" hidden>
+            <svg aria-hidden="true"><use id="cueIcon" /></svg><span id="cueText"></span><b id="cueValue"></b>
           </div>
           <div id="status"></div>
-          <div id="countdown" role="status"></div>
+          <div id="countdown" aria-hidden="true"></div>
           <svg id="hitArt" viewBox="0 0 460 310" aria-hidden="true">
             <defs>
               <pattern
@@ -253,91 +407,146 @@
             </g>
           </svg>
           <div id="hints">
-            <kbd>←</kbd><kbd>→</kbd> ステア <kbd>↑</kbd> 加速 <kbd>↓</kbd> ブレーキ <kbd>R</kbd> 再挑戦
-            <kbd>H</kbd> 表示切替
+            <p class="keys-hint">
+              <span><kbd>←</kbd><kbd>→</kbd>ハンドル</span><span><kbd>↑</kbd>加速</span
+              ><span><kbd>↓</kbd>ブレーキ</span>
+            </p>
+            <p class="drag-hint"><svg aria-hidden="true"><use href="#drag" /></svg>左半分のドラッグでも曲がれます</p>
           </div>
           <div id="dragZone" aria-hidden="true"></div>
           <div id="touch">
             <div>
-              <button data-hold="left" aria-label="左">
-                <svg><use href="#arrow" /></svg></button
-              ><button data-hold="right" aria-label="右">
-                <svg><use href="#arrow" /></svg>
+              <button class="plate" data-hold="left" aria-label="左">
+                <svg aria-hidden="true"><use href="#arrow" /></svg></button
+              ><button class="plate" data-hold="right" aria-label="右">
+                <svg aria-hidden="true"><use href="#arrow" /></svg>
               </button>
             </div>
-            <div><button data-hold="brake">減速</button><button data-hold="pedal">加速</button></div>
-          </div>
-        </div>
-        <div id="loading" hidden role="status">コースを準備中…</div>
-        <dialog id="panel" aria-labelledby="heading">
-          <button class="icon" id="dismiss" aria-label="閉じる">
-            <svg><use href="#close" /></svg>
-          </button>
-          <div id="caption"></div>
-          <h2 id="heading"></h2>
-          <div id="instructions" hidden>
-            <p>
-              幅1.18
-              mの路地では小さく操舵。カーブの前で減速し、ジャンプ台では正面を向いて加速しよう。空中では進路を変えられません。
-            </p>
-            <p class="touch-info">
-              左半分を左右にドラッグするか矢印で操舵し、右手で加速・減速します。ジャンプ台では自動で飛び出します。
-            </p>
-            <dl class="keys">
-              <div>
-                <dt>ハンドル</dt>
-                <dd><kbd>←</kbd><kbd>→</kbd> / <kbd>A</kbd><kbd>D</kbd></dd>
-              </div>
-              <div>
-                <dt>ペダルで加速</dt>
-                <dd><kbd>↑</kbd> / <kbd>W</kbd></dd>
-              </div>
-              <div>
-                <dt>ブレーキ</dt>
-                <dd><kbd>↓</kbd> / <kbd>S</kbd> / <kbd>Space</kbd></dd>
-              </div>
-              <div>
-                <dt>カメラの揺れ</dt>
-                <dd><kbd>C</kbd></dd>
-              </div>
-              <div>
-                <dt>再挑戦 / 表示切替</dt>
-                <dd><kbd>R</kbd> / <kbd>H</kbd></dd>
-              </div>
-              <div>
-                <dt>一時停止</dt>
-                <dd><kbd>Esc</kbd></dd>
-              </div>
-            </dl>
-          </div>
-          <p id="training" hidden>
-            選んだゲートからゴールまで走れます。練習タイムは自己ベストに含まれません。
-          </p>
-          <div id="options" hidden>
-            <label>カーブ補助<input id="assist" type="checkbox" /></label>
-            <label>走行情報を表示<input id="showHud" type="checkbox" /></label>
-            <label
-              >グラフィック<select id="quality">
-                <option value="auto">自動</option>
-                <option value="high">高画質</option>
-                <option value="low">軽量</option>
-              </select></label
-            >
-            <label>カメラの揺れ<input id="shake" type="checkbox" /></label>
-            <label for="volume">効果音<input id="volume" type="checkbox" /></label>
-            <div class="engine">描画方式<output id="engine"></output></div>
-          </div>
-          <p id="wipeout" hidden></p>
-          <div id="results" hidden>
-            <div id="finalTime"></div>
-            <strong id="recordText"></strong>
-            <div class="stats">
-              <span>最高速度 <b id="topSpeed"></b></span><span>ジャンプ <b id="jumps"></b></span>
-              <span>最長滞空 <b id="longest"></b></span>
-              <span>すれすれ通過 <b id="closeCalls"></b></span>
+            <div>
+              <button class="plate" data-hold="brake">減速</button><button class="plate" data-hold="pedal">加速</button>
             </div>
           </div>
-          <p id="problem" hidden></p>
+        </div>
+        <div id="loading" hidden role="status">
+          <svg aria-hidden="true"><use href="#tile-roda" /></svg>コースを準備中…
+        </div>
+        <div id="announcer" class="unseen" role="status"></div>
+        <dialog id="panel" closedby="any" aria-labelledby="heading">
+          <button class="icon" id="dismiss" aria-label="閉じる">
+            <svg aria-hidden="true"><use href="#close" /></svg>
+          </button>
+          <hgroup>
+            <p id="caption" lang="pt"></p>
+            <h2 id="heading"></h2>
+          </hgroup>
+          <div class="body">
+            <div id="instructions" hidden>
+              <ul class="rules">
+                <li>
+                  <svg aria-hidden="true"><use href="#bend" /></svg>
+                  <p>
+                    <span>曲がる前に減速し、</span><span>ジャンプ台へは正面から加速。</span
+                    ><span>空中では進路を変えられません。</span>
+                  </p>
+                </li>
+                <li>
+                  <svg class="figure" aria-hidden="true"><use href="#tile-roda" /></svg>
+                  <p><span>区間を目標タイムより速く走ると、</span><span>タイルが1枚もらえます。</span></p>
+                </li>
+                <li>
+                  <svg aria-hidden="true"><use href="#nata" /></svg>
+                  <p><span>ナタ（エッグタルト）は6個で1箱。</span><span>箱の数が記録になります。</span></p>
+                </li>
+              </ul>
+              <p class="touch-info">
+                <span>画面左の矢印かドラッグで曲がり、</span><span>右のボタンで加速と減速。</span
+                ><span>ジャンプ台では自動で飛び出します。</span>
+              </p>
+              <dl class="keys">
+                <div>
+                  <dt>ハンドル</dt>
+                  <dd><kbd>←</kbd><kbd>→</kbd>または<kbd>A</kbd><kbd>D</kbd></dd>
+                </div>
+                <div>
+                  <dt>加速</dt>
+                  <dd><kbd>↑</kbd>または<kbd>W</kbd></dd>
+                </div>
+                <div>
+                  <dt>ブレーキ</dt>
+                  <dd><kbd>↓</kbd><kbd>S</kbd>または<kbd>Space</kbd></dd>
+                </div>
+                <div>
+                  <dt>最初からやり直す</dt>
+                  <dd><kbd>R</kbd></dd>
+                </div>
+                <div>
+                  <dt>一時停止</dt>
+                  <dd><kbd>Esc</kbd></dd>
+                </div>
+                <div>
+                  <dt>走行情報を隠す</dt>
+                  <dd><kbd>H</kbd></dd>
+                </div>
+                <div>
+                  <dt>カメラの揺れ</dt>
+                  <dd><kbd>C</kbd></dd>
+                </div>
+              </dl>
+            </div>
+            <p id="training" hidden>
+              <span>選んだ地点からゴールまで走ります。</span><span>練習の記録は残りません。</span>
+            </p>
+            <div id="options" hidden>
+              <label>
+                <span
+                  ><span id="assistName">カーブ補助</span
+                  ><small id="assistNote"
+                    ><span>曲がる前に自動で減速。</span><span>記録はオンとオフで別々です</span></small
+                  ></span
+                >
+                <input id="assist" type="checkbox" aria-labelledby="assistName" aria-describedby="assistNote" />
+              </label>
+              <label><span>走行情報を表示</span><input id="showHud" type="checkbox" /></label>
+              <label><span>カメラの揺れ</span><input id="shake" type="checkbox" /></label>
+              <label><span>効果音</span><input id="volume" type="checkbox" /></label>
+              <label>
+                <span>グラフィック</span>
+                <select id="quality">
+                  <option value="auto">自動</option>
+                  <option value="high">高画質</option>
+                  <option value="low">軽量</option>
+                </select>
+              </label>
+              <div class="engine"><span>描画方式</span><output id="engine"></output></div>
+            </div>
+            <div id="results" hidden>
+              <div class="score">
+                <p id="basketResult" hidden></p>
+                <p id="finalTime"></p>
+                <p id="recordText"></p>
+              </div>
+              <ol id="sectionList"></ol>
+              <dl class="stats">
+                <div>
+                  <dt>最高速度</dt>
+                  <dd id="topSpeed"></dd>
+                </div>
+                <div>
+                  <dt>ジャンプ</dt>
+                  <dd id="jumps"></dd>
+                </div>
+                <div>
+                  <dt>最長滞空</dt>
+                  <dd id="longest"></dd>
+                </div>
+                <div>
+                  <dt>すれすれ通過</dt>
+                  <dd id="closeCalls"></dd>
+                </div>
+              </dl>
+            </div>
+            <p id="problem" hidden></p>
+          </div>
           <div id="choices"></div>
         </dialog>
       </main>

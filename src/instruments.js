@@ -1,34 +1,34 @@
-import { drop, route, finishLine, jumps, riverJump, gates, tunnels, bridge, turns } from './descent.js'
-
-const sections = [
-  [0, 'Sé'],
-  [478, 'Ponte de Ferro'],
-  [742, 'Galerias'],
-  [1118, 'Mercado'],
-  [1498, 'Miradouro'],
-  [1898, 'Muralha'],
-  [2294, 'Rio Douro'],
-]
+import { tile } from './menu.js'
+import { formatTime } from './utils.js'
 
 // Warn before sharp changes in heading, then keep the turn visible to its apex.
-const bends = turns
-  .map(([start, end, heading], i) => ({
-    start,
-    apex: (start + end) / 2,
-    delta: heading - (turns[i - 1]?.[2] ?? 0),
-  }))
-  .filter((turn) => Math.abs(turn.delta) >= 36)
-export function directions(r) {
-  if (r.flight) return ['air', '滞空', r.flightTime.toFixed(2) + ' s']
+const sharp = new WeakMap()
+function bendsOf(course) {
+  if (!sharp.has(course)) {
+    const bends = course.turns.map(([start, end, heading], i) => ({
+      start,
+      apex: (start + end) / 2,
+      delta: heading - (course.turns[i - 1]?.[2] ?? 0),
+    }))
+    sharp.set(
+      course,
+      bends.filter((turn) => Math.abs(turn.delta) >= 36),
+    )
+  }
+  return sharp.get(course)
+}
+export function directions(r, course) {
+  const { jumps, tunnels, finishLine } = course
+  if (r.flight) return ['air', '滞空', r.flightTime.toFixed(2) + ' 秒']
   const s = r.s
   const jump = jumps.find((j) => j.lip >= s)
   if (jump && jump.lip - s <= Math.max(24, r.v * 1.6)) {
-    return ['jump', jump === riverJump ? 'ドウロ川越え' : 'ジャンプ', Math.ceil(jump.lip - s) + ' m']
+    return ['jump', jump.big || 'ジャンプ', Math.ceil(jump.lip - s) + ' m']
   }
   for (const [entry] of tunnels)
     if (entry > s && entry - s < 23) return ['tunnel', 'トンネル', Math.ceil(entry - s) + ' m']
   if (finishLine - s < 52) return ['flag', 'ゴール', Math.ceil(finishLine - s) + ' m']
-  const bend = bends.find((turn) => turn.apex >= s)
+  const bend = bendsOf(course).find((turn) => turn.apex >= s)
   if (bend && bend.start - s <= Math.max(12, r.v * 1.05)) {
     const right = bend.delta > 0
     return [
@@ -40,28 +40,43 @@ export function directions(r) {
   return null
 }
 
-export function instruments() {
+// How long a packed box stays in view before the next empty one takes its place.
+const packingTime = 0.9
+// Builds the riding information for a course and returns the function that keeps
+// it current. It only touches what has changed.
+export function instruments(course) {
   const el = (id) => document.getElementById(id)
-  const course = el('mapLine'),
-    cue = el('cue'),
-    pace = el('pace')
+  const { route, finishLine, sections, bridge, natas } = course
+  const cue = el('cue')
   const points = []
   for (let s = 0; s <= finishLine; s += 2) {
     const { x, z } = route(s)
     points.push(x.toFixed(1) + ',' + z.toFixed(1))
   }
-  course.setAttribute('points', points.join(' '))
-  const fill = el('progress')
-  const set = (id, str) => {
-    const item = el(id)
+  el('mapLine').setAttribute('points', points.join(' '))
+  const row = sections.map(({ name }) => {
+    const item = tile(name)
+    item.append(document.createElement('b'))
+    return item
+  })
+  el('tiles').replaceChildren(...row)
+  const wells = [...el('nataBox').children]
+  const [clock, fraction] = el('timer').children
+  const boxed = el('boxCount').firstElementChild
+  let packed = 0,
+    packedUntil = 0
+  const put = (item, str) => {
     if (item.textContent !== str) item.textContent = str
   }
+  const set = (id, str) => put(el(id), str)
   return (race, counting) => {
     const p = race.player,
       s = p.s
     const { x, z, a } = route(s)
-    const progress = s / finishLine
-    // One route polyline. Pan and rotate the map around the current heading.
+    const time = formatTime(race.time)
+    put(clock, time.slice(0, -4))
+    put(fraction, time.slice(-4))
+    // One route line. Pan and turn the map around the current heading.
     el('mapWorld').setAttribute(
       'transform',
       'translate(64 84) scale(1.45) rotate(' + (-a * 180) / Math.PI + ') translate(' + -x + ' ' + -z + ')',
@@ -70,31 +85,55 @@ export function instruments() {
       'transform',
       'translate(' + (64 + p.x * 1.45) + ' 84) rotate(' + (p.angle * 180) / Math.PI + ')',
     )
-    const section = sections.findLast(([start]) => s >= start)
-    set('district', section[1])
-    set('gateCount', race.firstGate + race.splits.length + ' / ' + gates.length)
-    set('percent', Math.floor(progress * 100) + '%')
-    fill.style.transform = 'scaleX(' + progress + ')'
+    if (race.basket) {
+      const { taken, next, count, boxes } = race.basket
+      if (boxes > packed) packedUntil = race.time + packingTime
+      packed = boxes
+      // The box that has just been filled is the one before the next nata.
+      const packing = race.time < packedUntil
+      const box = natas[Math.min(packing ? next - 1 : next, natas.length - 1)].box
+      set('nataCount', count + ' / ' + natas.length)
+      put(boxed, String(boxes))
+      for (const [i, well] of wells.entries()) well.classList.toggle('full', taken[box * 6 + i] === 1)
+      el('basket').classList.toggle('packed', packing)
+    }
+    const { section, sectionStart } = race
+    const { name, at, target } = sections[Math.min(section, sections.length - 1)]
+    const left = sectionStart === null ? null : target - (race.time - sectionStart)
+    for (const [i, item] of row.entries()) {
+      const { time, hit } = race.sections[i] || {}
+      item.classList.toggle('won', !!hit)
+      item.classList.toggle('missed', !hit && !!time)
+      item.classList.toggle('now', i === section)
+      item.classList.toggle('late', i === section && left < 0)
+    }
+    if (row[section]) {
+      const end = sections[section + 1]?.at ?? finishLine
+      row[section].lastChild.style.transform = 'scaleX(' + ((s - at) / (end - at)).toFixed(3) + ')'
+    }
+    set('district', name)
+    set('goal', left === null || left < 0 ? '' : 'あと ' + Math.ceil(left) + ' 秒')
     set('remaining', '残り ' + Math.ceil(finishLine - s).toLocaleString('ja-JP') + ' m')
     set('speed', String(Math.round(p.v * 3.6)))
-    pace.style.transform = 'scaleX(' + Math.min(1, p.v / 39) + ')'
     set(
       'stance',
       p.flight
-        ? 'AIR'
+        ? '滞空'
         : p.brake
-          ? 'BRAKE'
+          ? 'ブレーキ'
           : p.tuck > 0.6
-            ? 'AERO'
+            ? '前傾'
             : p.stairs
-              ? 'STEPS'
+              ? '石段'
               : bridge(s)
-                ? 'BRIDGE'
+                ? '橋'
                 : p.pedal
-                  ? 'DRIVE'
-                  : 'COAST',
+                  ? 'ペダル'
+                  : p.v < 0.5
+                    ? 'スタート'
+                    : '惰性',
     )
-    const dir = !counting && directions(p)
+    const dir = !counting && directions(p, course)
     cue.hidden = !dir
     if (dir) {
       const [kind, title, value] = dir
@@ -108,22 +147,5 @@ export function instruments() {
       set('cueText', title)
       set('cueValue', value)
     }
-  }
-}
-
-export function drawProfile() {
-  const coord = (s) => [1 + (178 * s) / finishLine, 2 - (route(s).y * 40) / drop]
-  let path = 'M' + coord(0)
-  for (let s = 10; s <= finishLine; s += 10) path += ' L' + coord(s)
-  document.getElementById('profileLine').setAttribute('d', path)
-  document.getElementById('profileArea').setAttribute('d', path + ' V46 H1 Z')
-  const dots = document.getElementById('profileDots')
-  for (const s of gates) {
-    const marker = document.createElementNS('http://www.w3.org/2000/svg', 'circle')
-    const [x, y] = coord(s)
-    marker.setAttribute('cx', x)
-    marker.setAttribute('cy', y)
-    marker.setAttribute('r', 1.3)
-    dots.append(marker)
   }
 }

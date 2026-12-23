@@ -2,7 +2,9 @@ import * as T from 'three/webgpu'
 import { Batch, paint } from './geometry.js'
 import { estuary } from './river.js'
 import { glows } from './rush.js'
+import { layPuddles, puddleMaterial } from './puddles.js'
 import {
+  porto,
   route,
   point,
   stair,
@@ -10,16 +12,16 @@ import {
   plaza,
   gapAt,
   bridge,
-  river,
+  overRiver as river,
   tunnel,
   finishLine,
   gates,
-} from './descent.js'
-import port from './art/port.webp'
-import houses from './art/houses.webp'
-import stone from './art/stone.webp'
-import people from './art/supporters.webp'
-import tree from './art/tree.webp'
+} from './courses/porto.js'
+import port from './art/port.avif'
+import houses from './art/houses.avif'
+import stone from './art/stone.avif'
+import people from './art/supporters.avif'
+import tree from './art/tree.avif'
 
 const dark = 0x29282b,
   iron = 0x53595c,
@@ -581,6 +583,11 @@ function canopy(b, s, k) {
   b.solid.rod(edge(s, k, 2.46), edge(s, k, 2.46, 2.85), 0.037, dark)
 }
 
+// Whether a material casts and receives shadows.
+const shading = (name) => [
+  !['cobble', 'light', 'print', 'puddle'].includes(name),
+  !['tree', 'people', 'puddle'].includes(name),
+]
 function section(scene, materials, start, random) {
   const group = new T.Group()
   scene.add(group)
@@ -712,13 +719,9 @@ function section(scene, materials, start, random) {
         }
     }
   }
+  layPuddles(b.puddle, start, porto)
   for (const [name, material] of Object.entries(materials)) {
-    b[name].mesh(
-      material,
-      group,
-      !['cobble', 'light', 'print'].includes(name),
-      !['tree', 'people'].includes(name),
-    )
+    b[name].mesh(material, group, ...shading(name))
   }
   return group
 }
@@ -781,6 +784,7 @@ export async function oldtown(scene) {
     tree: cutout(foliage),
     people: cutout(crowd),
     print: lit(banners),
+    puddle: puddleMaterial(),
   }
   // Surface relief comes from the same texels as the paving and granite.
   for (const [key, relief] of [
@@ -824,15 +828,30 @@ export async function oldtown(scene) {
   // Keep a rolling window of blocks. Scenery is seeded by distance so that
   // a recovery recreates exactly the same buildings without keeping the entire course in memory.
   const sections = new Map()
-  let valley
+  // Build the riverfront while the course loads and draw all of it once, together
+  // with a speck of every material. Otherwise the first tunnel lamp or the first
+  // look at the river would stop the ride to compile its shader.
+  const valley = estuary(scene, mats)
+  const specks = new T.Group()
+  scene.add(specks)
+  for (const [name, material] of Object.entries(mats)) {
+    const speck = new Batch()
+    speck.quad(point(1, 0, -3), point(1, 0.01, -3), point(1.01, 0.01, -3), point(1.01, 0, -3))
+    speck.mesh(material, specks, ...shading(name))
+  }
+  const banks = []
+  for (const group of [valley, specks]) group.traverse((mesh) => mesh.isMesh && banks.push(mesh))
+  let primed = false
   const noon = new T.Color(0xfafaff)
   const evening = new T.Color(0xffb293)
-  return (camera, distance, { dusk }) => {
+  const update = (camera, distance, { dusk }) => {
     horizon.material.color.copy(noon).lerp(evening, dusk)
     mats.people.color.copy(horizon.material.color)
     mats.tree.color.copy(horizon.material.color)
-    if (distance > 2190 && !valley) valley = estuary(scene, mats)
-    if (valley) valley.visible = distance > 2280
+    for (const mesh of banks) mesh.frustumCulled = primed
+    valley.visible = !primed || distance > 2280
+    specks.visible = !primed
+    primed = true
     horizon.position.copy(camera.position)
     const first = Math.max(0, Math.floor((distance - 22) / 40) * 40)
     const last = Math.min(finishLine, Math.floor((distance + 192) / 40) * 40)
@@ -851,4 +870,6 @@ export async function oldtown(scene) {
       sections.get(s).visible = s <= distance + (distance > 2320 ? 188 : 151)
     }
   }
+  // The puddles look up the horizon for whatever lies outside the frame.
+  return { update, sky: { map: bay, tint: horizon.material.color } }
 }
