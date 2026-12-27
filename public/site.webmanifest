@@ -4,6 +4,7 @@
   "short_name": "Urban Descent",
   "description": "ニューヨーク、京都、ドウロ渓谷、ポルトの坂を駆け下りる、一人称視点のマウンテンバイク・ダウンヒルレース。",
   "lang": "ja",
+  "dir": "ltr",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",
@@ -15,5 +16,63 @@
     { "src": "./icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png" },
     { "src": "./icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "screenshots": [
+    {
+      "src": "./screens/newyork.jpg",
+      "sizes": "1280x720",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "夜のニューヨーク、タクシーの並ぶネオンの広場を走る"
+    },
+    {
+      "src": "./screens/kyoto.jpg",
+      "sizes": "1280x720",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "夕日の京都、朱色の鳥居が続く石畳を走る"
+    },
+    {
+      "src": "./screens/douro.jpg",
+      "sizes": "1280x720",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "ドウロ渓谷、川を見下ろしながら列車を飛び越える"
+    },
+    {
+      "src": "./screens/porto.jpg",
+      "sizes": "1280x720",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "青空のポルト、赤い屋根を見下ろす鉄橋を走る"
+    },
+    {
+      "src": "./screens/newyork-phone.jpg",
+      "sizes": "780x1688",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "夜のニューヨーク、ネオンが映る雨上がりの大通りを走る"
+    },
+    {
+      "src": "./screens/kyoto-phone.jpg",
+      "sizes": "780x1688",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "夕暮れの京都、朱色の鳥居のトンネルを走る"
+    },
+    {
+      "src": "./screens/douro-phone.jpg",
+      "sizes": "780x1688",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "ドウロ渓谷、色づいたぶどう畑の間を跳ぶ"
+    },
+    {
+      "src": "./screens/porto-phone.jpg",
+      "sizes": "780x1688",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "ポルト、川と街を見下ろす赤い鉄橋を走る"
+    }
   ]
 }

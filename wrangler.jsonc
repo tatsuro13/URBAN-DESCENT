@@ -2,6 +2,7 @@
   "name": "urban-descent",
   "compatibility_date": "2026-01-01",
   "assets": {
-    "directory": "./dist"
+    "directory": "./dist",
+    "not_found_handling": "404-page"
   }
 }

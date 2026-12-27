@@ -53,10 +53,12 @@ function charactersOf(path) {
   return found
 }
 
-// What the interface can show: the text of the page with the words beside its tools, the
+// What the interface can show: the text of the two pages with the words beside the tools, the
 // names of places, what the scripts write in Japanese, and what they make out of numbers.
 function shown() {
-  const body = page.slice(page.indexOf('<body>')).replace(/<!--.*?-->|<(no)?script.*?<\/\1script>/gs, '')
+  const body = [page, read('404.html')]
+    .map((html) => html.slice(html.indexOf('<body>')).replace(/<!--.*?-->|<(no)?script.*?<\/\1script>/gs, ''))
+    .join('')
   const tools = [...body.matchAll(/class="icon"[^>]*aria-label="([^"]*)"/g)].map(([, label]) => label)
   const names = courses.flatMap(({ ja, treat, sections, practice, jumps, tunnels }) => [
     ja,

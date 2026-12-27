@@ -4,6 +4,8 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { basename } from 'node:path'
 
 const { output } = await build({
+  // The settings of the project are for a site with an address.
+  configFile: false,
   base: './',
   build: {
     write: false,
@@ -27,8 +29,8 @@ let html = output
   .source // Cards, install data and search data only serve a page with an address.
   .replace(/\s*<!-- The build adds og:url[^>]*-->/, '')
   .replace(/\s*<meta\s+(?:property="og:|name="(?:twitter:|robots))[^>]*>/g, '')
-  .replace(/\s*<link rel="(?:canonical|apple-touch-icon|manifest)"[^>]*>/g, '')
-  .replace(/\s*<link rel="icon"[^>]*favicon\.ico[^>]*>/, '')
+  .replace(/\s*<link rel="(?:apple-touch-icon|manifest)"[^>]*>/g, '')
+  .replace(/\s*<link rel="icon"[^>]*\.(?:ico|png)"[^>]*>/g, '')
   // The typeface is in the stylesheet already.
   .replace(/\s*<link rel="preload"[^>]*>/g, '')
   .replace(/\s*<script type="application\/ld\+json">[\s\S]*?<\/script>/, '')

@@ -121,16 +121,29 @@ Cloudflare rebuilds the production site when you push to the production branch. 
 3. Set the build command to `npm run build` and the deploy command to `npx wrangler deploy`.
 4. Select **Save and Deploy** and open the resulting `workers.dev` URL.
 
-The [Workers configuration](./wrangler.jsonc) points to `./dist`. For details, see [Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/) and [static assets](https://developers.cloudflare.com/workers/static-assets/get-started/).
+The [Workers configuration](./wrangler.jsonc) points to `./dist`. Workers does not tell the build its address, so also set `SITE_URL` as described in [Search and sharing](#search-and-sharing). For details, see [Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/) and [static assets](https://developers.cloudflare.com/workers/static-assets/get-started/).
 
-## Sharing
+## Search and sharing
 
-Social networks only show the preview picture when the page names it by its full address. Tell the build where the game is published, in one of two ways:
+The build prepares the page for search engines, social networks and home screens. Some of that needs the address of the game, which only you know. Set it in one of two ways as soon as the game has the address it will keep, above all when that is a domain of your own:
 
-- Set `homepage` in [package.json](./package.json), for example `"homepage": "https://your-game.pages.dev/"`.
-- Or set the build variable `SITE_URL` in Cloudflare. It overrides `homepage`.
+- `homepage` in [package.json](./package.json), for example `"homepage": "https://your-game.pages.dev/"`
+- or the build variable `SITE_URL` in Cloudflare, which overrides `homepage`
 
-The build then writes the absolute picture address, `og:url` and the canonical link into the page. Without an address it leaves them out and prints a warning. The tags themselves are in [index.html](./index.html), and the picture is [og.jpg](./public/og.jpg) at 1200 × 630.
+| | With an address | Without one |
+| --- | --- | --- |
+| Picture on shared links | Yes | On Cloudflare Pages only |
+| `og:url`, canonical link and full addresses in the structured data | Yes | Left out |
+| `sitemap.xml`, named in `robots.txt` | Yes | Left out |
+
+Without an address the build prints a reminder. Everything else is in the project:
+
+- [index.html](./index.html) holds the title, the description, the preview card and the structured data about the game. The card shows [og.jpg](./public/og.jpg), 1200 × 630.
+- [404.html](./404.html) is what Cloudflare sends for an address that leads nowhere.
+- [site.webmanifest](./public/site.webmanifest) is for installing the game. Browsers show the pictures in [public/screens](./public/screens/) when they offer it.
+- [site-meta.mjs](./scripts/site-meta.mjs) fills in the address and writes `robots.txt` and `sitemap.xml`.
+
+After publishing, check the page with the [Rich Results Test](https://search.google.com/test/rich-results) and submit the sitemap in [Search Console](https://search.google.com/search-console).
 
 ## Local development
 
@@ -145,7 +158,7 @@ Open the URL printed by Vite. Add `?renderer=webgl` to the address to force the 
 
 | Command | Purpose |
 | --- | --- |
-| `npm test` | Test all four courses, physics, recovery, practice, sections, natas, records, puddles, spray, camera, directions, lights, muting, timing, the loading, the profile line, and the typeface. |
+| `npm test` | Test all four courses, physics, recovery, practice, sections, natas, records, puddles, spray, camera, directions, lights, muting, timing, the loading, the profile line, the typeface, and what the page tells search engines and social networks. |
 | `npm run build` | Generate the static site in `dist/`. |
 | `npm run preview` | Serve the latest production build locally. |
 | `npm run standalone` | Rebuild `Urban-Descent.html` after changing the game. |

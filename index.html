@@ -3,6 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
     <meta name="theme-color" content="#262b50" />
     <title>Urban Descent | 世界の街を駆け下りるMTBダウンヒルゲーム</title>
     <meta
@@ -28,29 +29,74 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta
+      name="twitter:image:alt"
       property="og:image:alt"
       content="夕焼けの残るニューヨークで、ビルの屋上へ跳ぶマウンテンバイクのライダーの視点。ハンドルを握る両腕の先に、高層ビルほど大きな白い立体文字「URBAN DESCENT」がそびえ、2つの単語の間を黄色い線が右へ下っていく"
     />
     <meta name="twitter:card" content="summary_large_image" />
 
-    <link rel="icon" href="./favicon.ico" sizes="32x32" />
-    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="./favicon.ico" sizes="16x16 32x32 48x48" />
+    <link rel="icon" href="./icon-192.png" sizes="192x192" type="image/png" />
+    <link rel="icon" href="./favicon.svg" sizes="any" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
     <link rel="manifest" href="./site.webmanifest" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": ["VideoGame", "WebApplication"],
-        "name": "Urban Descent",
-        "description": "ニューヨーク、京都、ドウロ渓谷、ポルトの坂を駆け下りる、一人称視点の3Dマウンテンバイクレース。",
-        "image": "./og.jpg",
-        "inLanguage": "ja",
-        "genre": ["Racing", "Sports"],
-        "playMode": "SinglePlayer",
-        "gamePlatform": "Web browser",
-        "applicationCategory": "GameApplication",
-        "operatingSystem": "Any",
-        "isAccessibleForFree": true
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "./#site",
+            "url": "./",
+            "name": "Urban Descent",
+            "inLanguage": "ja"
+          },
+          {
+            "@type": "WebPage",
+            "@id": "./#page",
+            "url": "./",
+            "name": "Urban Descent | 世界の街を駆け下りるMTBダウンヒルゲーム",
+            "inLanguage": "ja",
+            "isPartOf": { "@id": "./#site" },
+            "mainEntity": { "@id": "./#game" },
+            "primaryImageOfPage": {
+              "@type": "ImageObject",
+              "url": "./screens/newyork.jpg",
+              "width": 1280,
+              "height": 720
+            }
+          },
+          {
+            "@type": ["VideoGame", "WebApplication"],
+            "@id": "./#game",
+            "url": "./",
+            "name": "Urban Descent",
+            "description": "ニューヨーク、京都、ドウロ渓谷、ポルトの坂を駆け下りる、一人称視点の3Dマウンテンバイクレース。",
+            "image": "./screens/newyork.jpg",
+            "screenshot": [
+              "./screens/newyork.jpg",
+              "./screens/kyoto.jpg",
+              "./screens/douro.jpg",
+              "./screens/porto.jpg"
+            ],
+            "inLanguage": "ja",
+            "genre": ["Racing", "Sports"],
+            "gameLocation": [
+              { "@type": "Place", "name": "ニューヨーク" },
+              { "@type": "Place", "name": "京都" },
+              { "@type": "Place", "name": "ドウロ渓谷" },
+              { "@type": "Place", "name": "ポルト" }
+            ],
+            "playMode": "https://schema.org/SinglePlayer",
+            "featureList": ["タイムアタック", "ナタ・ドーナツ・団子集め", "区間練習", "キーボードとタッチの操作"],
+            "gamePlatform": "Web browser",
+            "applicationCategory": "GameApplication",
+            "operatingSystem": "Any",
+            "browserRequirements": "WebGPU または WebGL 2 に対応したブラウザー",
+            "isAccessibleForFree": true,
+            "offers": { "@type": "Offer", "price": 0, "priceCurrency": "JPY" }
+          }
+        ]
       }
     </script>
     <script>
