@@ -6,6 +6,14 @@ const { homepage } = JSON.parse(readFileSync(new URL('./package.json', import.me
 const site = process.env.SITE_URL || homepage
 
 export default {
+  build: {
+    modulePreload: {
+      // A place asks for the files it shares with the others in advance. Two of them run
+      // already, and Safari complains about what is asked for and never used.
+      resolveDependencies: (_, files, { hostId, hostType }) =>
+        hostType === 'js' ? files.filter((file) => file !== hostId && !file.includes('/index-')) : files,
+    },
+  },
   plugins: [
     {
       name: 'site-meta',

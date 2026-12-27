@@ -29,8 +29,10 @@ export function createCourse(plan) {
     s < 16 || bridge(s) || river(s) || jumps.some((j) => s >= j.lip - 6 && s < j.lip + j.gap + 6)
   const kind = { stair, plaza, bridge, tunnel, river }
 
+  // Most courses set off to the north. `heading` turns the start, in degrees.
+  const origin = ((plan.heading ?? 0) * Math.PI) / 180
   function headingAt(s) {
-    let prev = 0
+    let prev = origin
     for (const [a, b, deg] of turns) {
       if (s < a) break
       const next = (deg * Math.PI) / 180
@@ -71,7 +73,8 @@ export function createCourse(plan) {
     y -= gradient(s + 0.05) / resolution
   }
   function route(s) {
-    if (s < 0) return { x: 0, y: -0.12 * s, z: -s, a: 0, w: widths[0][1] }
+    if (s < 0)
+      return { x: s * Math.sin(origin), y: -0.12 * s, z: -s * Math.cos(origin), a: origin, w: widths[0][1] }
     const k = Math.min(s * resolution, samples.length - 2),
       i = Math.floor(k)
     const p = samples[i],

@@ -1,7 +1,8 @@
 import { douro } from './courses/douro.js'
+import { hue, up } from './kit.js'
+import { noise, rnd } from './utils.js'
 import { church, farmRoad, tank } from './valley-farm.js'
-import { hue, up } from './valley-kit.js'
-import { beside, edge, fields, floorOf, foothold, noise, rnd } from './valley-land.js'
+import { beside, edge, fields, floorOf, foothold } from './valley-land.js'
 import { tuftMaterial, Tufts, vineRow, vinesAcross } from './valley-plants.js'
 import { railway } from './valley-rail.js'
 import { bale, barrier, finish, lodges, olive, pier, pierHead, quay } from './valley-river.js'
@@ -22,6 +23,7 @@ import {
   windmill,
   woodland,
 } from './valley-sights.js'
+import { heather, summit } from './valley-summit.js'
 import { dryWall, lane, lay, manner, rubble, stones, tor } from './valley-trail.js'
 import { vault, village } from './valley-village.js'
 
@@ -176,6 +178,10 @@ export function* block(b, start, fine, group) {
   lane(b, start, fine)
   yield
   const grass = fine && { straw: new Tufts('straw'), fern: new Tufts('fern'), heath: new Tufts('heath') }
+  if (here(0)) {
+    yield* summit(b, fine)
+    if (fine) heather(grass)
+  }
   for (let s = start; s < end; s++) {
     const jump = gapAt(s)
     const border = borders.find(([from, to]) => s >= from && s < to)?.[2]

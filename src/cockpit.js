@@ -13,11 +13,10 @@ export function cockpit() {
   scene.add(fork)
   const sun = new T.DirectionalLight(0xffeee1, 3.9)
   sun.position.set(-3, 6, -2)
-  const fill = new T.HemisphereLight(0xe5efff, 0xbac3d5, 1.52)
-  const rim = new T.DirectionalLight(0xffb15c, 1.4)
+  const fill = new T.HemisphereLight()
+  const rim = new T.DirectionalLight()
   const sunset = new T.Color(0xffa45f)
   const daylight = sun.color.clone()
-  rim.position.set(-3, 1, -4)
   scene.add(sun, fill, rim)
   const fabric = textile()
   const arms = [-1, 1].map((k) => sleeve(scene, fabric, k))
@@ -169,6 +168,11 @@ export function cockpit() {
     const { tuck, lean, reach, push, pull } = rider
     const { tunnel, dusk, shade } = light
     const exterior = (1 - tunnel) * (1 - shade * 0.76)
+    // A place may colour these lamps after this function, but only for one frame.
+    fill.color.set(0xe5efff)
+    fill.groundColor.set(0xbac3d5)
+    rim.color.set(0xffb15c)
+    rim.position.set(-3, 1, -4)
     sun.intensity = 3.6 * exterior
     sun.color.copy(daylight).lerp(sunset, dusk)
     sun.position.set(
@@ -199,5 +203,5 @@ export function cockpit() {
     wheel.rotation.x = -r.travel / 0.364
     wheel.position.y = -0.495 + r.compression * 0.87 - phase * 0.84 * shake
   }
-  return { scene, camera, update }
+  return { scene, camera, lamps: { sun, fill, rim }, update }
 }

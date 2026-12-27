@@ -1,7 +1,9 @@
 import * as T from 'three/webgpu'
 import { douro } from './courses/douro.js'
-import { Kit, add, hue, lerp, strip, up } from './valley-kit.js'
-import { beside, edge, hills, rnd, waterLevel } from './valley-land.js'
+import { add, hue, Kit, lerp, up } from './kit.js'
+import { rnd } from './utils.js'
+import { strip } from './valley-kit.js'
+import { beside, edge, hills, waterLevel } from './valley-land.js'
 import { clumps } from './valley-plants.js'
 import { azure, bunting, cream, gold, iron, oak, rail, site, white, wine } from './valley-sights.js'
 
@@ -359,21 +361,25 @@ export function pier(b, s, k, fine) {
 }
 
 // A rabelo, the flat-bottomed boat that once took the wine to the coast. Built
-// around the origin with its bow towards -z.
+// around the origin with its bow towards -z. The stern is lower, because the
+// steering oar goes over it.
 const hull = (t) => ({
   z: 9.6 - 19.2 * t,
-  beam: 2.2 * Math.sin(Math.PI * (0.05 + 0.9 * t)) ** 0.5,
+  beam: 2.2 * Math.max(0, Math.sin(Math.PI * (0.05 + 0.9 * t))) ** 0.5,
   low: -0.55 + 1.5 * Math.abs(2 * t - 1) ** 3.4,
-  high: 0.62 + (t < 0.5 ? 2.2 : 1.7) * Math.abs(2 * t - 1) ** 3,
+  high: 0.62 + (t < 0.5 ? 1.15 : 1.7) * Math.abs(2 * t - 1) ** 3,
 })
-function rabelo(sailing) {
+const deck = (z) => Math.max(0.16, hull((9.6 - z) / 19.2).low + 0.42)
+function rabelo({ sailing, guests } = {}) {
   const wood = new Kit(),
     plain = new Kit(),
     cloth = new Kit(),
     print = new Kit()
   const n = 18
+  // The two ribs at either end run together and close the hull.
+  const ribs = [-1, -0.5, ...Array(n + 1).keys(), 18.5, 19]
   for (const k of [-1, 1]) {
-    const rows = Array.from({ length: n + 1 }, (_, i) => {
+    const rows = ribs.map((i) => {
       const h = hull(i / n)
       return [
         [0, 0],
@@ -382,27 +388,43 @@ function rabelo(sailing) {
         [1, 1],
       ].map(([u, v]) => [k * h.beam * u, h.low + (h.high - h.low) * v, h.z])
     })
-    wood.sheet(rows, (i, j) => [hue(0x8f867e, [0.3, 0.42, 0.6, 0.8][j]), i * 0.42, j * 0.16], k > 0)
+    wood.sheet(rows, (i, j) => [hue(0x8f867e, [0.3, 0.42, 0.6, 0.8][j]), ribs[i] * 0.42, j * 0.16], k > 0)
     const inside = rows.map((row) => [
       row[3],
       [row[3][0] * 0.95, row[3][1] - 0.02, row[3][2]],
       [row[2][0] * 0.95, Math.max(0.12, row[1][1] + 0.3), row[2][2]],
     ])
-    wood.sheet(inside, (i, j) => [hue(0xffffff, [0.9, 0.85, 0.45][j]), i * 0.42, 0.5 + j * 0.1], k < 0)
+    wood.sheet(inside, (i, j) => [hue(0xffffff, [0.9, 0.85, 0.45][j]), ribs[i] * 0.42, 0.5 + j * 0.1], k < 0)
     // A painted line under the rail.
-    const line = rows.map((row) => [0.62, 0.8].map((u) => add(lerp(row[2], row[3], u), [k * 0.015, 0, 0])))
+    const line = rows.map((row) => [0.62, 0.8].map((u) => add(lerp(row[2], row[3], u), [k * 0.035, 0, 0])))
     plain.sheet(line, () => [hue(cream), 0, 0], k > 0)
   }
   wood.sheet(
     Array.from({ length: n - 1 }, (_, i) => {
       const h = hull((i + 1) / n)
-      return [-1, 1].map((k) => [k * h.beam * 0.85, Math.max(0.16, h.low + 0.42), h.z])
+      return [-1, 1].map((k) => [k * h.beam * 0.85, deck(h.z), h.z])
     }),
     (i, j) => [hue(0xffffff, 0.75), i * 0.42, j * 1.2],
     true,
   )
+  // The posts at stern and bow, where the two sides meet.
+  for (const [i, top, lean] of [
+    [-1, 0, 0.06],
+    [19, 0.16, -0.06],
+  ]) {
+    const { z, low, high } = hull(i / n)
+    plain.tube(
+      [
+        [0, low - 0.04, z - lean / 3],
+        [0, high + top, z + lean],
+      ],
+      [0.07, 0.06],
+      hue(0x4d3a2a),
+      8,
+    )
+  }
   // Casks amidships in two rows.
-  for (const x of [-0.72, 0.72])
+  for (const x of guests ? [] : [-0.72, 0.72])
     for (let i = 0; i < 6; i++) {
       const z = 3.4 - i * 1.25
       wood.tube(
@@ -464,17 +486,17 @@ function rabelo(sailing) {
       hue(0x7a5b3c),
       5,
     )
-  plain.tube(
-    [
-      [0, y + 0.95, 5.2],
-      [0, y - 0.2, 8.4],
-      [0, 0.2, 14.6],
-    ],
-    [0.06, 0.09, 0.1],
-    hue(0x8a6a48),
-    6,
-  )
-  wood.block([0, -0.5, 14.8], [0.08, 1, 2.6], 0, hue(0xffffff, 0.6), 2.6)
+  // The oar lies between two pegs on the post at the stern.
+  const { z, high } = hull(-1 / n)
+  wood.block([0, high - 0.04, z], [0.5, 0.1, 0.16], 0, hue(0x8f867e, 0.7), 2.6)
+  for (const x of [-0.17, 0.17]) plain.tube([[x, high, z], [x, high + 0.36, z]], 0.035, hue(0x4d3a2a), 6)
+  const hands = [0, y + 0.95, 5.2],
+    rest = [0, high + 0.15, z],
+    blade = lerp(hands, rest, 2.2)
+  plain.tube([hands, rest, blade], [0.06, 0.09, 0.1], hue(0x8a6a48), 6)
+  wood.block([0, -0.5, blade[2] + 0.2], [0.08, 1, 2.6], 0, hue(0xffffff, 0.6), 2.6)
+  // With guests on board the mast stays ashore: it would stand in front of the valley.
+  if (guests) return { wood, plain, cloth, print }
   // Mast, yard and square sail.
   const mast = 10.2,
     foot = -0.8
@@ -505,7 +527,7 @@ function rabelo(sailing) {
     plain.tube(
       [
         [0, mast - 0.4, foot],
-        [x, 0.9, z],
+        [x, Math.min(0.9, hull((9.6 - z) / 19.2).high), z],
       ],
       0.012,
       hue(0x4a4036),
@@ -557,30 +579,79 @@ function rabelo(sailing) {
   }
   return { wood, plain, cloth, print }
 }
+// The picture of the crowd can be cut in one place without cutting anybody: between the man
+// with both fists up and the woman next to him, from their hands down to their shoes.
+const gap = [0.469, 0.469, 0.436, 0.432, 0.432, 0.43, 0.43, 0.43, 0.43]
+// Where the guests stand: metres from the middle of the boat to the stern and to the pier.
+// The last ones have climbed the stand.
+const rows = [
+  [-6.3, 0.1],
+  [-4.7, 0],
+  [-3.1, 0.35],
+  [-1.5, -0.2],
+  [0.2, 0.3],
+  [1.9, -0.1],
+  [3.6, 0.2],
+  [6.4, 0, 3.15],
+]
+// Six or eight of them in a row. The rider comes from the bow and the pier lies on side k,
+// so that is where they look.
+function aboard(k) {
+  const b = new Kit()
+  for (const [i, [z, x, y = deck(z)]] of rows.entries()) {
+    const eight = i < 7 && i % 2 === (k < 0 ? 1 : 0)
+    const cut = gap.map((u) => (eight ? [u, 0.998] : [0.002, u]))
+    const turn = 0.7 + 0.24 * (rnd(i, k, 4) - 0.5)
+    const flip = i % 4 < 2 ? 1 : -1
+    const tint = hue(0xf0e4d6, 0.88 + 0.1 * rnd(i, k, 5))
+    const at = (u, v) => {
+      const d = 6.1 * flip * (u - (eight ? 0.714 : 0.216))
+      return [k * (x + Math.cos(turn) * d), y + 1.95 * v, z + Math.sin(turn) * d]
+    }
+    b.sheet(
+      cut.map((ends, j) => ends.map((u) => at(u, 1 - j / 8))),
+      (j, n) => [tint, cut[j][n], 1 - j / 8],
+    )
+  }
+  return b
+}
 const berths = [
-  [3030, 1, true, 0],
-  [3052, -1, false, 0],
-  [3076, 1, false, Math.PI],
-  [3098, -1, true, 0],
-  [3124, 1, true, 0],
-  [3146, -1, false, Math.PI],
-  [3170, 1, false, 0],
+  [3030, 1, 'sail', 0],
+  [3052, -1, 'wine', 0],
+  [3076, 1, 'wine', Math.PI],
+  [3098, -1, 'sail', 0],
+  [3124, 1, 'sail', 0],
+  [3146, -1, 'wine', Math.PI],
+  [3170, 1, 'wine', 0],
+  // The two behind the line have brought the people in front of whom the ride ends. They lie
+  // close to the pier, and a little askew, so that one sees more than the first row.
+  [3236, -1, 'left', Math.PI - 0.1, 3.1],
+  [3238.5, 1, 'right', Math.PI + 0.1, 3.1],
 ]
 export function boats(mats, stage) {
-  const kinds = [false, true].map((sailing) => rabelo(sailing))
-  const forms = kinds.map((parts) =>
-    Object.entries({ timber: parts.wood, solid: parts.plain, cloth: parts.cloth, print: parts.print })
-      .filter(([, kit]) => kit.index.length)
-      .map(([name, kit]) => [name, kit.geometry()]),
+  const kinds = {
+    wine: rabelo(),
+    sail: rabelo({ sailing: true }),
+    left: { ...rabelo({ guests: true }), people: aboard(-1) },
+    right: { ...rabelo({ guests: true }), people: aboard(1) },
+  }
+  const forms = Object.fromEntries(
+    Object.entries(kinds).map(([kind, { wood, plain, ...parts }]) => [
+      kind,
+      Object.entries({ timber: wood, solid: plain, ...parts })
+        .filter(([, kit]) => kit.index.length)
+        .map(([name, kit]) => [name, kit.geometry()]),
+    ]),
   )
-  const fleet = berths.map(([s, k, sailing, turn], i) => {
+  const fleet = berths.map(([s, k, kind, turn, out = 4.5], i) => {
     const group = new T.Group()
-    for (const [name, form] of forms[+sailing]) {
+    for (const [name, form] of forms[kind]) {
       const mesh = new T.Mesh(form, mats[name])
-      mesh.castShadow = mesh.receiveShadow = true
+      mesh.castShadow = true
+      mesh.receiveShadow = name !== 'people'
       group.add(mesh)
     }
-    const p = edge(s, k, 4.5)
+    const p = edge(s, k, out)
     group.position.set(p[0], waterLevel, p[2])
     group.rotation.set(0, turn - route(s).a + (rnd(i, 3) - 0.5) * 0.06, 0)
     stage.add(group)
@@ -648,14 +719,15 @@ export function finish(b, fine) {
       )
     }
   if (!fine) return
-  for (let i = 0; i < 6; i++)
-    bunting(
-      b,
-      point(s + 4 + i * 6, -route(s).w - 0.05, 2.9),
-      point(s + 4 + i * 6, route(s).w + 0.05, 2.9),
-      0.35,
-      i,
-    )
+  // Pennants along the pier, on thin poles over the posts and the lamps. The bike rolls below
+  // them and stops 20 to 27 m behind the line. None hang there, where only their tips would
+  // show at the top of the picture. The last ones hang between the two flags.
+  for (const i of [0, 1, 2, 5]) {
+    const last = i === 5
+    const ends = [-1, 1].map((k) => point(last ? s + 40 : s + 4 + i * 6, k * (w + 0.05), last ? 3.5 : 2.9))
+    bunting(b, ...ends, 0.35, i)
+    if (!last) for (const p of ends) b.solid.tube([up(p, i % 2 ? -1.95 : -0.22), up(p, 0.05)], 0.016, hue(0x5c4731), 5)
+  }
 }
 
 // The far end of the pier: a railing across, flags and a lifebuoy.
@@ -673,8 +745,14 @@ export function pierHead(b) {
     [r, azure],
   ]) {
     b.solid.tube([up(p, 0), up(p, 5.2)], [0.05, 0.03], hue(0xe9e2d2), 6)
-    const out = (d, h) => [p[0] + Math.cos(a) * d, p[1] + h, p[2] + Math.sin(a) * d]
-    b.cloth.face(out(0.02, 4.1), out(1.5, 4.05), out(1.5, 5), out(0.02, 5.1), hue(c))
+    const out = (u, h) => {
+      const d = 0.02 + 1.48 * u,
+        wave = 0.13 * u * Math.sin(7.5 * u)
+      const [x, z] = [Math.cos(a) * d - Math.sin(a) * wave, Math.sin(a) * d + Math.cos(a) * wave]
+      return [p[0] + x, p[1] + h - 0.12 * u * u, p[2] + z]
+    }
+    const strip = Array.from({ length: 9 }, (_, i) => i / 8)
+    b.cloth.sheet([5.1, 4.1].map((h) => strip.map((u) => out(u, h))), () => [hue(c), 0, 0])
   }
   const hub = up(lerp(l, r, 0.5), 0.62)
   const ring = Array.from({ length: 17 }, (_, i) => {

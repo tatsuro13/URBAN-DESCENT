@@ -3,6 +3,14 @@ import { Batch, paint } from './geometry.js'
 import { estuary } from './river.js'
 import { glows } from './rush.js'
 import { layPuddles, puddleMaterial } from './puddles.js'
+import { Kit } from './kit.js'
+import { daylight, fog, heaven } from './oldtown-air.js'
+import { square } from './oldtown-finish.js'
+import { lettering } from './oldtown-letters.js'
+import { roofing, roofPaint, slope } from './oldtown-roofs.js'
+import { lookout } from './oldtown-row.js'
+import { vista } from './oldtown-vista.js'
+import { wordmark } from './wordmark.js'
 import {
   porto,
   route,
@@ -99,7 +107,8 @@ const wall = (s, k) =>
 const palette = [0xf04d22, 0xffbf2d, 0xf4ebe1, 0x188397, 0x1373b9]
 const portal = (s) => [78, 186, 322, 496, 734, 756, 1080, 1188, 1364, 1704, 1882, 1912, 2172].includes(s)
 
-// A shared atlas for the course's temporary signage.
+// A shared atlas for the course's temporary signage: the boards on the rails, which show
+// 4 m of it, the boards over the checkpoints, flags and the finish.
 function signs() {
   return paint(1024, 1024, (ctx, w) => {
     const strip = (y, bg, fg, word, size) => {
@@ -110,12 +119,17 @@ function signs() {
       ctx.font = 'italic 900 ' + size + 'px Barlow, sans-serif'
       ctx.fillText(word, 512, y + 128 + size * 0.35)
     }
-    strip(0, '#181c1c', '#fff8e9', 'URBAN DESCENT', 105)
-    strip(256, '#ff521c', '#151719', 'PORTO     /     DH', 108)
-    for (let i = 0; i < 3; i++) {
+    // Over a checkpoint the letters are orange, because white signs of the game pass there.
+    for (const [y, rim, ink, size] of [
+      [0, 35, '#fff8e9', 350],
+      [256, 0, '#ff541b', 320],
+    ]) {
+      ctx.fillStyle = '#181c1c'
+      ctx.fillRect(0, y, w, 256)
       ctx.fillStyle = '#ff541b'
-      ctx.fillRect(0, i * 256, w, 9)
-      ctx.fillRect(0, i * 256 + 247, w, 9)
+      for (const line of [rim, 247 - rim]) ctx.fillRect(0, y + line, w, 9)
+      ctx.fillStyle = ink
+      wordmark(ctx, 512 - size / 2, y + 128 - 0.185 * size, size)
     }
     strip(512, '#fff7e6', '#20282c', 'PORTO    /    DH', 116)
     strip(768, '#141a1c', '#fff7e6', 'FINISH', 177)
@@ -154,6 +168,8 @@ function pavement(b, s, t, step) {
       (r + 1) * 0.5 * 1.3,
       t / scale,
     )
+    // The ramp at the start falls away from the sun, which only grazes it.
+    if (s < 16) for (let n = 1; n <= 12; n++) material.rgb[material.rgb.length - n] *= 1.6
     if (step) b.stone.quad(point(t, l * v), point(t, r * v), c, d, 0x969288, l, 0, r, 0.09)
   }
   if (step) {
@@ -239,10 +255,13 @@ function railing(b, s, k) {
     if (bridge(s)) return
     const outside = -k
     const u = ((s % 4) + 4) % 4
-    const banner = s < 16 || s % 8 < 4 ? 0.75 : 0.25
+    const [v0, v1] = s < 16 || s % 8 < 4 ? [0.784, 0.966] : [0.254, 0.496]
     const p = edge(s, k, -0.042, 0.12),
       q = edge(s + 1, k, -0.042, 0.12)
-    const left = outside === 1 ? u / 4 : 1 - u / 4
+    // On an upright start screen the names of the modes stand in front of the left wall of the
+    // chute. Wherever the camera drifts, only its first two boards come behind them: no letters.
+    const plain = k === -1 && s < 8
+    const left = plain ? 0 : outside === 1 ? u / 4 : 1 - u / 4
     b.print.quad(
       p,
       q,
@@ -250,9 +269,9 @@ function railing(b, s, k) {
       lift(p, 0.73),
       0xffffff,
       left,
-      banner + 0.004,
+      v0,
       left + outside * 0.25,
-      banner + 0.246,
+      v1,
     )
   } else {
     b.solid.rod(lift(a, 0.8), lift(d, 0.8), 0.017, iron)
@@ -388,28 +407,31 @@ function house(b, s, t, k, offset, height, index, random) {
       b.tile.quad(p, q, lift(q, 1.7), lift(p, 1.7), ivory, 0, 0, 9, 7)
     }
   }
+  // Seen from above as well: tiles, gables in the colour of the house, and a back.
   const ridge = height + 1.43
-  for (const [from, to] of [
-    [-0.24, 2.6],
-    [5.45, 2.6],
-  ]) {
-    b.pine.quad(
-      pos(0, height, from),
-      pos(1, height, from),
-      pos(1, ridge, to),
-      pos(0, ridge, to),
-      0xc46143,
-      0,
-      0,
-      2,
-      1.5,
-    )
+  const clay = roofPaint(s * 2 + k, 1.05)
+  const wash = [0xeab04a, 0xe9e4da, 0xcf7a62, 0xefe4cd][index]
+  slope(b.roof, pos(0, height, -0.3), pos(1, height, -0.3), pos(1, ridge, 2.6), pos(0, ridge, 2.6), clay, s)
+  slope(b.roof, pos(1, height, 5.5), pos(0, height, 5.5), pos(0, ridge, 2.6), pos(1, ridge, 2.6), clay, s + 1)
+  b.solid.quad(pos(1, 0, 5), pos(0, 0, 5), pos(0, height, 5), pos(1, height, 5), wash)
+  for (const u of [0, 1]) {
+    b.solid.quad(pos(u, height, 0), pos(u, height, 5.2), pos(u, ridge, 2.6), pos(u, ridge, 2.6), wash)
+    for (const far of [-0.3, 5.5]) b.solid.rod(pos(u, height, far), pos(u, ridge, 2.6), 0.075, 0xb9694a)
+    // A small window under the roof.
+    for (const [out, half, low, top, tone] of [
+      [0.02, 0.42, 0.16, 0.95, 0xd8ccb4],
+      [0.04, 0.3, 0.26, 0.85, 0x39424a],
+    ]) {
+      const v = u ? 1 + out / 4 : -out / 4
+      const p = (y, z) => pos(v, height + y, 2.6 + z)
+      b.solid.quad(p(low, -half), p(low, half), p(top, half), p(top, -half), tone)
+    }
   }
-  for (const u of [0, 1])
-    b.solid.quad(pos(u, height, 0), pos(u, height, 5.32), pos(u, ridge, 2.6), pos(u, ridge, 2.6), 0xdcae80)
-  const chimney = pos(0.7, ridge, 2.98)
-  b.solid.box(...chimney, 0.57, 1.64, 0.57, ivory)
-  b.solid.box(...lift(chimney, 0.81), 0.71, 0.14, 0.71, 0xa64a29)
+  b.solid.rod(pos(0, ridge, 2.6), pos(1, ridge, 2.6), 0.12, 0xa9573a)
+  const chimney = pos(0.7, ridge - 0.2, 2.98)
+  b.solid.box(...chimney, 0.57, 1.5, 0.57, ivory)
+  b.solid.box(...lift(chimney, 0.81), 0.71, 0.1, 0.71, ivory)
+  b.solid.box(...lift(chimney, 1), 0.46, 0.28, 0.46, 0xa64a29)
 }
 function festival(b, s) {
   const left = edge(s, -1, 0.55, 4.13),
@@ -490,7 +512,8 @@ function spectators(b, s, k, random) {
   const h = 1.88 + random() * 0.24
   const tone = random() < 0.5 ? 0xe8ded2 : 0xd4d4de
   b.people.quad(a, d, lift(d, h), lift(a, h), tone, reverse ? v : u, 0, reverse ? u : v, 1)
-  if ((s + 3 * k) % 12 !== 0) return
+  // No flag where the rider comes to a stop. It would hide half of the square.
+  if ((s + 3 * k) % 12 !== 0 || s > finishLine + 30) return
   const post = edge(s, k, 0.37)
   const top = lift(post, 4.37)
   const tip = edge(s, k, 1.16, 4.37)
@@ -592,7 +615,7 @@ function section(scene, materials, start, random) {
   const group = new T.Group()
   scene.add(group)
   const b = {}
-  for (const name of Object.keys(materials)) b[name] = new Batch()
+  for (const name of Object.keys(materials)) b[name] = new Kit()
   for (let s = start; s < start + 40; s++) {
     const step = stair(s),
       jump = gapAt(s)
@@ -670,14 +693,17 @@ function section(scene, materials, start, random) {
           const t = s + 4
           if (jump && jump.gap > 15) {
             house(b, s, t, k, 5.3, 14 + random() * 3, Math.floor(random() * 4), random)
-          } else if (!openView(s, k))
-            house(b, s, t, k, high, 8.55 + random() * 4.6, Math.floor(random() * 4), random)
-          else if (s >= 4 && s < 12)
-            house(b, s, t, k, 6.8, 4.54 + random() * 2, Math.floor(random() * 4), random)
-          if (!jump && (wall(s, k) || plaza(s) || openView(s, k)) && s % 12 === 0 && !gapAt(s + 2)) {
+          } else if (!openView(s, k)) {
+            const [x, , z] = edge(s + 2, k, high + 2.6)
+            // The first houses stay low, so that one looks over them from the start.
+            const most = s < 48 ? lookout(x, z) - route(t).y : Infinity
+            house(b, s, t, k, high, Math.min(8.55 + random() * 4.6, most), Math.floor(random() * 4), random)
+          }
+          if (s > 15 && !jump && (wall(s, k) || plaza(s) || openView(s, k)) && s % 12 === 0 && !gapAt(s + 2)) {
             const tree = edge(s, k, plaza(s) || s === 0 ? 4.7 : 2.5, openView(s, k) ? -4.5 : 0)
             const size = 5.5 + random() * 5
-            for (const angle of [0.32, 1.8]) {
+            // In the opening picture the edge of a sheet would be a green line in the gate.
+            for (const angle of s < 48 ? [0.75, 2.4] : [0.32, 1.8]) {
               const r = size * 0.33
               const left = tree.map((v, i) => v + [-r * Math.cos(angle), 0, -r * Math.sin(angle)][i])
               const right = mix(left, tree, 2)
@@ -693,16 +719,18 @@ function section(scene, materials, start, random) {
         b.solid.rod(edge(s, k, 0.13), edge(s, k, 0.13, 3.93), 0.075, dark)
         b.solid.rod(edge(s, k, 0.13), edge(s, k, 0.13, 1.54), 0.132, flame)
       }
-      const v = s === finishLine ? 0 : 0.25
+      // The word at the finish fills its board. Over a checkpoint the strip is as long as it
+      // is high, and a wider lane shows more of it.
+      const [half, v] = s === finishLine ? [0.5, 0] : [0.269 * route(s).w, 0.5]
       b.print.quad(
         edge(s, -1, 0, 3.02),
         edge(s, 1, 0, 3.02),
         edge(s, 1, 0, 3.92),
         edge(s, -1, 0, 3.92),
         0xffffff,
-        0,
+        0.5 - half,
         v + 0.004,
-        1,
+        0.5 + half,
         v + 0.246,
       )
       const cols = 20
@@ -726,7 +754,7 @@ function section(scene, materials, start, random) {
   return group
 }
 
-export async function oldtown(scene) {
+export async function oldtown(scene, pause) {
   const loader = new T.TextureLoader()
   const load = async (url) => {
     const map = await loader.loadAsync(url)
@@ -805,6 +833,10 @@ export async function oldtown(scene) {
     })
   }
   atlas.dispose()
+  mats.roof = roofing()
+  await pause(true)
+  pause.at(0.3)
+  const outlook = await vista(scene, mats, pause)
   const sky = new Batch()
   for (let j = 0; j < 160; j++) {
     const at = (u, height) => [
@@ -818,12 +850,7 @@ export async function oldtown(scene) {
     sky.quad(at(u, -261), at(v, -261), [0, -360, 0], [0, -360, 0], 0xada592, u, 0, v, 0)
     sky.quad(at(u, -261), at(v, -261), at(v, 213), at(u, 213), 0xffffff, u, 0, v, 1)
   }
-  const horizon = sky.mesh(
-    new T.MeshBasicMaterial({ map: bay, side: T.DoubleSide, depthWrite: false, fog: false }),
-    scene,
-    false,
-    false,
-  )
+  const horizon = sky.mesh(heaven(bay), scene, false, false)
   horizon.renderOrder = -100
   // Keep a rolling window of blocks. Scenery is seeded by distance so that
   // a recovery recreates exactly the same buildings without keeping the entire course in memory.
@@ -832,6 +859,7 @@ export async function oldtown(scene) {
   // with a speck of every material. Otherwise the first tunnel lamp or the first
   // look at the river would stop the ride to compile its shader.
   const valley = estuary(scene, mats)
+  square(valley, mats)
   const specks = new T.Group()
   scene.add(specks)
   for (const [name, material] of Object.entries(mats)) {
@@ -842,23 +870,30 @@ export async function oldtown(scene) {
   const banks = []
   for (const group of [valley, specks]) group.traverse((mesh) => mesh.isMesh && banks.push(mesh))
   let primed = false
+  // Another quality has shaders of its own, so everything is drawn once again.
+  scene.userData.prime = () => (primed = false)
   const noon = new T.Color(0xfafaff)
   const evening = new T.Color(0xffb293)
-  const update = (camera, distance, { dusk }) => {
+  let shadowMap = null
+  const update = (camera, distance, { dusk }, clock) => {
     horizon.material.color.copy(noon).lerp(evening, dusk)
     mats.people.color.copy(horizon.material.color)
     mats.tree.color.copy(horizon.material.color)
     for (const mesh of banks) mesh.frustumCulled = primed
     valley.visible = !primed || distance > 2280
     specks.visible = !primed
+    outlook(distance, clock, shadowMap?.enabled ?? true, !primed)
     primed = true
-    horizon.position.copy(camera.position)
+    daylight(scene.parent, camera, distance, horizon)
     const first = Math.max(0, Math.floor((distance - 22) / 40) * 40)
     const last = Math.min(finishLine, Math.floor((distance + 192) / 40) * 40)
     for (const [s, group] of sections) {
       if (s >= first && s <= last) continue
       scene.remove(group)
-      for (const mesh of group.children) mesh.geometry.dispose()
+      for (const mesh of group.children) {
+        mesh.geometry.dispose()
+        mesh.dispose()
+      }
       sections.delete(s)
     }
     for (let s = first; s <= last; s += 40) {
@@ -871,5 +906,12 @@ export async function oldtown(scene) {
     }
   }
   // The puddles look up the horizon for whatever lies outside the frame.
-  return { update, sky: { map: bay, tint: horizon.material.color } }
+  return {
+    update,
+    fog,
+    reach: [0.08, 14000],
+    sky: { map: bay, tint: horizon.material.color },
+    letters: lettering(),
+    prepare: (renderer) => void (shadowMap = renderer.shadowMap),
+  }
 }

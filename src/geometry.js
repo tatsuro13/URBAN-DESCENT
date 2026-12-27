@@ -86,13 +86,21 @@ export class Batch {
     return mesh
   }
 }
-export function paint(w, h, draw) {
-  const c = document.createElement('canvas')
-  c.width = w
-  c.height = h
-  draw(c.getContext('2d'), w, h)
-  const tex = new T.CanvasTexture(c)
+const easel = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h })
+const framed = (canvas) => {
+  const tex = new T.CanvasTexture(canvas)
   tex.colorSpace = T.SRGBColorSpace
   tex.anisotropy = 4
   return tex
+}
+export function paint(w, h, draw) {
+  const c = easel(w, h)
+  draw(c.getContext('2d'), w, h)
+  return framed(c)
+}
+// The same for a sheet so full that its painter takes breaks.
+export async function paintSlowly(w, h, draw) {
+  const c = easel(w, h)
+  await draw(c.getContext('2d'), w, h)
+  return framed(c)
 }

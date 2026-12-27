@@ -1,4 +1,5 @@
-/* Every browser that can draw the course reads WOFF2, so no older format ships. */
+/* Every browser that can draw the course reads WOFF2, so no older format ships. Anton
+   shouts at an impact, and the signs in the streets are painted with Barlow. */
 @font-face {
   font-family: 'Anton';
   font-style: normal;
@@ -20,38 +21,86 @@
   font-display: swap;
   src: url('@fontsource/barlow/files/barlow-latin-900-italic.woff2') format('woff2');
 }
+/* The interface. Cut down with fontTools to the characters it uses, see test/type.test.js. */
 @font-face {
-  font-family: 'Cantora One';
+  font-family: 'M PLUS 1';
   font-style: normal;
-  font-weight: 400;
+  font-weight: 500 900;
   font-display: swap;
-  src: url('@fontsource/cantora-one/files/cantora-one-latin-400-normal.woff2') format('woff2');
+  src: url('./fonts/m-plus-1-500-900.woff2') format('woff2');
 }
 
-/* Glazed tiles and enamel street signs. A white plate is chosen, a cobalt one is
-   on offer, custard marks the one thing to press next and progress made. */
+/* Known as colours, these can pass from one place to the next. */
+@property --ink {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #050a20;
+}
+@property --shadow {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #39406e;
+}
+@property --deep {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #262b50;
+}
+
+@property --air {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #050a20;
+}
+
+/* White type straight on the picture, and one accent, the yellow of the tape that marks
+   out a course: where you are, what you have won, the one thing to press. A place brings
+   the colour of its own shadows, for the ground behind type and for ink on the tape, and
+   the one its sky has far up. How dark it has to be at the top and along the ridge depends
+   on the light there. */
 :root {
-  color-scheme: only light;
-  --cobalt: #1b3f99;
-  --ink: #0d2258;
-  --glaze: #f8fbfa;
-  --wash: #a9c4ef;
-  --pale: #dfe9f7;
-  --custard: #ffc53a;
-  --grout: #b4c2db;
-  /* What the painted tiles in the sprite use besides currentColor. */
-  --ground: var(--glaze);
-  --sun: var(--custard);
-  --words: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'Noto Sans JP', Meiryo, sans-serif;
-  --names: 'Cantora One', var(--words);
-  --figures: Barlow, var(--words);
-  --settle: cubic-bezier(0.2, 0.8, 0.3, 1.2);
-  /* The panels are set in rem and grow with very large screens. */
-  font-size: clamp(100%, min(0.86vw, 1.5vh), 175%);
-  font-family: var(--words);
+  color-scheme: dark;
+  --tape: #ffd60a;
+  font: 500 100%/1.5 'M PLUS 1', 'Hiragino Sans', 'Yu Gothic', 'Noto Sans JP', Meiryo, sans-serif;
   font-synthesis: none;
-  background: var(--ink);
-  color: var(--ink);
+  background: #262b50;
+}
+[data-course='porto'] {
+  --ink: #0b2438;
+  --shadow: #33566d;
+  --deep: #1f3d52;
+  --air: #0b3a6e;
+  --sky: 26%;
+  --ridge: 78%;
+  --lower: 56%;
+  --high: 56%;
+}
+[data-course='douro'] {
+  --ink: #2a1a16;
+  --shadow: #6b4a40;
+  --deep: #4a302a;
+  --air: #0f4180;
+  --sky: 36%;
+  --ridge: 70%;
+  --high: 56%;
+}
+[data-course='newyork'] {
+  --ink: #050a20;
+  --shadow: #39406e;
+  --deep: #262b50;
+  --air: #050a20;
+  --sky: 18%;
+  --ridge: 62%;
+  --high: 38%;
+}
+[data-course='kyoto'] {
+  --ink: #1f0f0d;
+  --shadow: #6a4038;
+  --deep: #472722;
+  --air: #1d1130;
+  --sky: 18%;
+  --ridge: 66%;
+  --high: 38%;
 }
 *,
 ::before,
@@ -63,7 +112,6 @@ h1,
 h2,
 p,
 ol,
-ul,
 dl,
 dd,
 fieldset {
@@ -74,12 +122,12 @@ fieldset {
   min-width: 0;
   border: 0;
 }
-ol,
-ul {
+ol {
   list-style: none;
 }
 body {
   overscroll-behavior: none;
+  text-autospace: normal;
   user-select: none;
   -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
@@ -96,17 +144,16 @@ body {
   white-space: nowrap;
 }
 button,
-select,
 input {
   font: inherit;
   color: inherit;
+  text-shadow: inherit;
   cursor: pointer;
 }
 button {
   padding: 0;
   border: 0;
   background: none;
-  font-weight: 700;
   touch-action: manipulation;
 }
 svg {
@@ -124,800 +171,1060 @@ svg {
   width: 0;
   height: 0;
 }
-/* White between two bands of ink shows up on any picture and any plate. */
-:is(button, select, #options input):focus-visible,
-label:has(:focus-visible) {
-  outline: 3px solid #fff;
-  outline-offset: 2px;
-  --ring: 0 0 0 7px var(--ink);
+/* The keyboard is where the tape is. Whatever has no tape of its own gets a ring that shows
+   up on any picture. */
+:is(button, input):focus-visible {
+  outline: 0.1875rem solid #fff;
+  outline-offset: 0.125rem;
+  box-shadow: 0 0 0 0.5rem color-mix(in srgb, var(--ink) 70%, transparent);
 }
-/* Plates mix the ring into their own shadows. */
-:where(button, select, input):focus-visible {
-  box-shadow: var(--ring);
+#home label:has(:focus-visible),
+#practice:focus-visible,
+.icon:focus-visible {
+  background: var(--tape);
+  color: var(--ink);
+  text-shadow: none;
 }
-#options label:has(:focus-visible) {
+#home :is(input, #practice, #start):focus-visible,
+.icon:focus-visible {
   outline: none;
+  box-shadow: none;
 }
 
 #game {
   position: relative;
   isolation: isolate;
+  background: var(--shadow);
+  color: #fff;
   height: 100vh;
   height: 100dvh;
   container-type: size;
   overflow: clip;
+  transition:
+    --ink 0.45s,
+    --shadow 0.45s,
+    --deep 0.45s,
+    --air 0.45s;
 }
-/* Everything is measured in one unit that follows the size of the game. */
-header,
-main {
-  --u: clamp(0.875rem, min(1.12cqw, 1.9cqh), 1.625rem);
-  --edge: calc(2.4 * var(--u));
-  --gap: calc(0.8 * var(--u));
-  --left: max(var(--edge), env(safe-area-inset-left));
-  --right: max(var(--edge), env(safe-area-inset-right));
-  --top: max(var(--edge), env(safe-area-inset-top));
-  --bottom: max(var(--edge), env(safe-area-inset-bottom));
-  /* Where the lower row of riding information stands. */
-  --shelf: var(--bottom);
-  /* The least anything to press may measure. */
-  --tap: 2.75rem;
-}
-#home,
-#covers,
 #world,
-#hud,
+#covers,
+#covers img,
+#shade,
+#veil,
+#hill,
+#profile,
+#home,
+#loading,
 #vignette,
-#loading {
+#hud {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
 }
+#world {
+  display: block;
+  touch-action: none;
+  /* The browser tells when the picture is out of sight. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 100vh;
+}
+#covers {
+  transition: opacity 0.25s;
+}
+/* What the photograph shows is what the camera sees, so it melts away unnoticed. */
+.live #covers {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.6s,
+    visibility 0s 0.6s;
+}
+#covers img {
+  object-fit: cover;
+  background: var(--shadow);
+}
+/* The picture stays as bright as it is. Only the sky gets deeper towards the top, in its
+   own colour and not in a grey one, as through a graded filter on a lens. On the start
+   screen that is where the name of the game and the tools are, and while somebody rides it
+   reaches down past everything that is to be read up there. */
+#shade {
+  pointer-events: none;
+}
+#shade::before,
+#shade::after {
+  --down: calc(var(--top) + 0.5 * var(--tap));
+  --out: 1.7 * var(--tap);
+  --graded: linear-gradient(
+    color-mix(in srgb, var(--air) var(--sky), transparent) var(--down),
+    color-mix(in srgb, var(--air) calc(0.9 * var(--sky)), transparent) calc(var(--down) + 0.12 * var(--out)),
+    color-mix(in srgb, var(--air) calc(0.55 * var(--sky)), transparent) calc(var(--down) + 0.41 * var(--out)),
+    color-mix(in srgb, var(--air) calc(0.18 * var(--sky)), transparent) calc(var(--down) + 0.7 * var(--out)),
+    transparent calc(var(--down) + var(--out))
+  );
+  content: '';
+  position: absolute;
+  inset: 0;
+  transition: opacity 0.4s;
+}
+#shade::before {
+  background: var(--graded);
+}
+/* The speed stands on the ground, in a corner that gets darker as in any wide lens. It
+   falls off evenly, so that no edge is seen. */
+#shade::after {
+  --down: calc(var(--top) + 8.5 * var(--text));
+  --out: 17cqh;
+  background:
+    var(--graded),
+    radial-gradient(
+      calc(27 * var(--text)) calc(17 * var(--text)) at 0 100%,
+      color-mix(in srgb, var(--ink) 48%, transparent),
+      color-mix(in srgb, var(--ink) 41%, transparent) 28%,
+      color-mix(in srgb, var(--ink) 29%, transparent) 50%,
+      color-mix(in srgb, var(--ink) 13%, transparent) 74%,
+      color-mix(in srgb, var(--ink) 4%, transparent) 91%,
+      transparent
+    );
+  opacity: 0;
+}
+#game:not([data-state='home'], [data-state='loading']) #shade::before {
+  opacity: 0;
+}
+#game:is([data-state='flight'], [data-state='race'], [data-state='crashed']) #shade::after {
+  opacity: 1;
+}
+/* On the way to the line it comes with the clock, not before. */
+#game[data-state='flight'] #shade::after {
+  transition-delay: 0.7s;
+}
+/* The line is the ridge of a hill. Below it lies the dark ground on which the start screen
+   stands, cut into shape by the line itself. It sinks away when a race begins, and in a menu
+   it comes up again to wherever the line lies there. Twice as high as the screen, so that
+   there is ground below the ridge while it moves. */
+#hill {
+  height: 200%;
+  background: linear-gradient(
+    color-mix(in srgb, var(--ink) var(--ridge), transparent) 33%,
+    color-mix(in srgb, var(--ink) 88%, transparent) 50%,
+    color-mix(in srgb, var(--ink) 80%, transparent) 60%
+  );
+  translate: 0 25%;
+  visibility: hidden;
+  pointer-events: none;
+}
+#game:is([data-state='home'], [data-state='loading']) #hill {
+  translate: none;
+  visibility: visible;
+}
+#game[data-menu] #hill {
+  background: color-mix(in srgb, var(--ink) 74%, transparent);
+  translate: none;
+  visibility: visible;
+}
+/* What stands above the ridge in a menu needs ground as well. It gets darker from the side
+   on which the type begins, and on the other side the picture can be seen. */
+#veil {
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--ink) 90%, transparent) 25%,
+    color-mix(in srgb, var(--ink) 78%, transparent) 57%,
+    color-mix(in srgb, var(--ink) var(--far, 30%), transparent) 90%
+  );
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 0.2s,
+    visibility 0s 0.2s;
+}
+[data-menu] #veil {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.2s;
+}
+/* Words from one side to the other. */
+@container (aspect-ratio < 1) or (height < 560px) {
+  [data-menu='options'] #veil {
+    --far: 74%;
+  }
+}
+[data-menu='instructions'] #veil {
+  background: linear-gradient(
+    color-mix(in srgb, var(--ink) 88%, transparent),
+    color-mix(in srgb, var(--ink) 80%, transparent) 20%
+  );
+}
+/* Large type, over the finish that has just been crossed. The sky keeps its colour. */
+[data-menu='results'] #veil {
+  background: linear-gradient(
+    color-mix(in srgb, var(--air) calc(var(--high) + 2%), transparent) 14%,
+    color-mix(in srgb, var(--ink) calc(var(--high) + 8%), transparent) 40%
+  );
+}
+@media (prefers-reduced-motion: no-preference) {
+  #hill {
+    transition:
+      translate 0.3s cubic-bezier(0.1, 0.6, 0.3, 1),
+      visibility 0.3s;
+  }
+  /* Up for a menu, and down with the line when a race begins. Back from a menu the bike
+     rolls at once, so there the ground leaves the lane first. */
+  #game[data-menu] #hill {
+    transition:
+      translate 0.32s cubic-bezier(0.2, 0.7, 0.3, 1),
+      visibility 0s;
+  }
+  #game[data-state='flight'] #hill {
+    transition:
+      translate 0.45s cubic-bezier(0.5, 0, 0.75, 0.4),
+      visibility 0.45s;
+  }
+}
 
-/* Enamel plate: a line set in from the edge, and a soft sheen from above. */
-.plate {
-  --face: var(--cobalt);
-  --line: var(--wash);
-  --ring: 0 0 #0000;
-  border: 1px solid transparent;
-  border-radius: 0.5rem;
-  background: linear-gradient(176deg, #ffffff2b, #fff0 48%) var(--face);
-  color: #fff;
-  box-shadow:
-    inset 0 0 0 2.5px var(--face),
-    inset 0 0 0 4px var(--line),
-    var(--ring),
-    0 0.2em 0.7em #0d225866;
+/* The line ------------------------------------------------------------------ */
+#profile {
+  pointer-events: none;
+  overflow: visible;
 }
-.plate:has(:checked),
-.plate.white {
-  --face: var(--glaze);
-  --line: var(--cobalt);
-  color: var(--ink);
+#profile path {
+  stroke: #fff;
 }
-.primary.plate {
-  --face: var(--custard);
-  --line: var(--ink);
-  color: var(--ink);
+#profile .halo {
+  stroke: var(--near);
+  stroke-opacity: 0.3;
 }
-.button {
-  min-height: max(var(--tap), 2.9 * var(--u));
-  padding: 0.5em 1em;
-  letter-spacing: 0.04em;
+#profile .rest {
+  stroke-opacity: 0.72;
+  transition: stroke-opacity 0.2s;
+}
+/* Only as much of it is lit as is done. */
+[data-state='loading'] #profile .rest {
+  stroke-opacity: 0.28;
+}
+#profile .gold {
+  stroke: var(--tape);
+}
+#profile .dot {
+  fill: var(--tape);
+  stroke: var(--ink);
+  stroke-width: 5;
+  paint-order: stroke;
+}
+#way,
+#strip {
+  --thick: 3.5;
+  --tick: 8;
+  --post: 16;
+  pointer-events: none;
+}
+
+/* Type and room ------------------------------------------------------------- */
+#game > * {
+  --edge: clamp(20px, 4.45cqw, 96px);
+  --left: max(var(--edge), env(safe-area-inset-left));
+  --right: max(var(--edge), env(safe-area-inset-right));
+  --top: max(3.1cqh, env(safe-area-inset-top));
+  --bottom: max(7cqh - 18px, env(safe-area-inset-bottom));
+  /* Type grows with what somebody has set in the browser, up to where its longest row is
+     as wide as the screen. Distances and what a finger needs stay as they are. */
+  --big: min(3.3cqw, clamp(1.375rem, min(3.2cqw, 5.1cqh), 3.4rem));
+  --middle: clamp(1.25rem, 3.8cqh, 2.7rem);
+  --text: min(max(3.85cqh, 13px), max(1.9cqw, 14px), clamp(0.875rem, 2cqh, 1.375rem));
+  --tap: 44px;
+  /* Soft and wide, as if the light were taken away behind the letters. */
+  --soft:
+    0 0 1.25rem color-mix(in srgb, var(--ink) 75%, transparent),
+    0 0.0625rem 0.3125rem color-mix(in srgb, var(--ink) 55%, transparent);
+  /* Close around them in a bright sky, so that there can be light right beside. */
+  --near: color-mix(in srgb, var(--air), #000 45%);
+  --close:
+    0 0 0.875rem color-mix(in srgb, var(--near) 50%, transparent),
+    0 0 0.25rem color-mix(in srgb, var(--near) 90%, transparent), 0 0 0.125rem var(--near);
+  /* And the same for drawings. */
+  --around: drop-shadow(0 0 0.25rem var(--near)) drop-shadow(0 0 0.375rem var(--near));
+  font-size: var(--text);
+  text-shadow: var(--soft);
+}
+h1,
+.tools {
+  position: absolute;
+  top: var(--top);
+}
+h1 {
+  left: var(--left);
+}
+h1 svg {
+  display: block;
+  width: calc(8.3 * var(--text));
+  height: auto;
+  fill: currentColor;
+  stroke: none;
+  overflow: visible;
+  filter: drop-shadow(0 0.0625rem 0.25rem color-mix(in srgb, var(--ink) 45%, transparent));
+}
+/* The drawing in the last one ends at the margin, not the room around it for a finger. */
+.tools {
+  right: calc(var(--right) - var(--slack));
+  display: flex;
+  --draw: min(0.75 * var(--tap), clamp(1.5rem, 2.9cqh, 2rem));
+  --span: var(--tap);
+  --slack: calc((var(--span) - var(--draw)) / 2 + var(--draw) / 6);
 }
 .icon {
   display: grid;
   place-items: center;
-  width: max(var(--tap), 2.7 * var(--u));
-  height: max(var(--tap), 2.7 * var(--u));
-  font-size: calc(1.35 * var(--u));
+  width: var(--span);
+  height: var(--tap);
+  font-size: var(--draw);
 }
-@media (hover: hover) {
-  .plate:is(button, label):hover {
-    --line: #fff;
-  }
-  .plate:is(button, label):has(:checked):hover,
-  .primary.plate:hover {
-    --line: var(--cobalt);
-  }
+.icon svg {
+  stroke-width: 2.4;
+  filter: var(--around);
 }
-.plate:is(button, label):active {
-  translate: 0 1px;
+/* Two thin bars get lost while everything moves. */
+#stop svg {
+  stroke-width: 3.2;
 }
-
-/* One glazed tile: painted when won, bare when not. */
-.tile {
-  position: relative;
-  display: block;
-  aspect-ratio: 1;
-  background: var(--glaze);
-  color: var(--cobalt);
-  overflow: hidden;
+.icon:focus-visible svg {
+  filter: none;
 }
-.tile svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-  stroke: none;
-}
-.tile:not(.won, .turn) svg {
-  display: none;
-}
-
-/* Title ------------------------------------------------------------------ */
-#home {
-  --column: calc(31 * var(--u));
-  display: grid;
-  /* The sign gets what the menu leaves it, up to the width of the column. */
-  grid-template: minmax(5rem, 1fr) auto / var(--column);
-  gap: calc(1.2 * var(--u));
-  padding: var(--top) var(--right) var(--bottom) var(--left);
-  overflow: hidden auto;
-  overscroll-behavior: contain;
-}
-#covers {
-  position: fixed;
-  background: linear-gradient(200deg, #6f9fe0, var(--cobalt) 45%, var(--ink));
-}
-#covers img {
+/* What a tool does is written beside them when somebody looks at it. */
+.icon::before {
+  content: attr(aria-label);
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 62% center;
+  top: 0;
+  right: calc(100% + 0.6em);
+  font-size: var(--text);
+  font-weight: 700;
+  line-height: var(--tap);
+  color: #fff;
+  text-shadow: var(--close);
+  white-space: nowrap;
   opacity: 0;
-  transition: opacity 0.45s;
+  pointer-events: none;
+  transition: opacity 0.08s;
 }
-#covers img.on {
+.icon:focus-visible::before {
   opacity: 1;
 }
-#sign,
-#menu {
+
+/* The start screen ---------------------------------------------------------- */
+#home {
+  display: grid;
+  grid-template: 1fr var(--block) auto auto / auto 1fr auto;
+  padding-bottom: var(--bottom);
+  /* Height of the start box. */
+  --block: clamp(2.875rem, 8cqh, 5.5rem);
+  touch-action: pan-y;
+  /* It stands on the hill, not on the picture. */
+  text-shadow: none;
+}
+#home label,
+#practice {
   position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  margin-inline: -0.4em;
+  padding-inline: 0.4em;
+  cursor: pointer;
 }
-#sign {
-  justify-self: start;
-  height: min(100%, var(--column) / 2);
-  aspect-ratio: 2;
-  box-shadow:
-    -0.6rem 0.9rem 2.2rem #0b142b99,
-    0 1px 2px #0b142b80;
-}
-#sign svg {
-  display: block;
-  width: 100%;
-  height: auto;
-  stroke: none;
-}
-/* The same evening light that falls on the wall. */
-#sign::after {
-  content: '';
+#home input {
   position: absolute;
-  inset: 0;
-  background: linear-gradient(212deg, #ffd49a47, #ffd49a00 45%, #0d22581f);
-  box-shadow: inset 0 0 0 1px #ffffffb3;
-  pointer-events: none;
-}
-/* The sign is laid tile by tile when the game opens. */
-.blanks {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  grid-template-columns: repeat(8, 1fr);
-}
-.blanks i {
-  background: var(--glaze);
-  box-shadow: inset 0 0 0 0.5px var(--grout);
-  opacity: 0;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .blanks i {
-    animation: lay 0.28s calc(var(--d) * 55ms + 150ms) backwards;
-  }
-}
-@keyframes lay {
-  from {
-    opacity: 1;
-  }
-  to {
-    opacity: 1;
-    transform: rotateY(90deg);
-  }
-}
-#menu,
-.actions {
-  display: grid;
-  gap: var(--gap);
-}
-#menu {
-  font-size: var(--u);
-}
-#courses,
-#modes,
-.more {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--gap);
-}
-#courses input,
-#modes input {
-  position: absolute;
-  opacity: 0;
   inset: 0;
   width: 100%;
   height: 100%;
   margin: 0;
-}
-.card {
-  position: relative;
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-content: start;
-  gap: 0.35em 0.4em;
-  padding: 0.95em 1em 1em;
-  cursor: pointer;
-}
-.card-about {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-column: 1 / -1;
-  gap: 0.4em;
-}
-.card-name {
-  font: 400 1.65em/1.1 var(--names);
-}
-/* A ring to fill, so the choice never rests on colour alone. */
-.check {
-  display: grid;
-  place-items: center;
-  width: 1.5em;
-  height: 1.5em;
-  border: 2px solid var(--line);
-  border-radius: 50%;
-}
-.check svg {
   opacity: 0;
-  stroke-width: 4;
-  color: #fff;
 }
-.plate:has(:checked) .check {
-  background: var(--cobalt);
+#courses,
+.more {
+  margin-left: var(--left);
 }
-.plate:has(:checked) .check svg {
+/* What is chosen stands out by its size and weight, among the places and among the modes. */
+#home label > span {
+  opacity: var(--quiet, 0.6);
+  transition: opacity 0.08s;
+}
+#home label > :checked + span,
+#home label:has(:focus-visible) > span {
   opacity: 1;
 }
-.card-note {
-  font-size: max(0.75rem, 0.8em);
-  line-height: 1.45;
-  text-wrap: balance;
-  word-break: auto-phrase;
+#home :checked + span {
+  font-weight: 900;
 }
-/* Length and drop stand in the open air above the lower steps. */
-.card-stats {
-  display: grid;
-  height: 0;
-  font: 700 1.05em/1.25 var(--figures);
-  text-align: right;
-}
-.stairs {
+#courses {
+  grid-area: 4 / 1 / auto / 3;
   display: flex;
-  margin-top: 0.2em;
-}
-.stairs span {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  padding-top: calc(var(--fall) * var(--height));
-}
-/* What the steps rest on. */
-.stairs span::after {
-  content: '';
-  flex: 1;
-  background: var(--earth);
-}
-.stairs .tile {
-  background: var(--bare);
-  box-shadow: inset 0 0 0 1px var(--joint);
-}
-.stairs .won {
-  background: var(--glaze);
-}
-.card {
-  --height: 4.2em;
-  --earth: var(--ink);
-  --bare: #ffffff1f;
-  --joint: var(--wash);
-}
-.card:has(:checked) {
-  --earth: var(--wash);
-  --bare: #fff;
-  --joint: var(--cobalt);
-}
-/* One line. The nata count wraps out of sight where the card is too narrow for it. */
-.card-best {
-  display: flex;
-  flex-wrap: wrap;
   align-items: baseline;
-  column-gap: 0.45em;
-  height: 1.2em;
-  overflow: hidden;
-  font: 700 1.25em/1.2 var(--figures);
+  align-self: baseline;
+  column-gap: 0.95em;
+  margin-top: max(0px, 9cqh - 38.4px);
+  font-size: var(--big);
+  line-height: 1.2;
   white-space: nowrap;
 }
-.card-best small {
-  margin-right: 0.3em;
-  font: 600 max(0.75rem, 0.7em) / 1 var(--words);
+/* Holds the row open for a chosen name while one grows and another shrinks. */
+#courses::before {
+  content: '\200b';
+  content: '\200b' / '';
+  width: 0;
+  margin-right: calc(-0.95 * var(--big));
+  font-size: calc(1.35 * var(--big));
 }
-#modes .plate {
-  position: relative;
+#courses label {
+  align-items: baseline;
+}
+#courses :checked + span {
+  font-size: 1.35em;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #courses span {
+    transition:
+      font-size 0.2s,
+      opacity 0.08s;
+  }
+}
+.more {
+  grid-area: 3 / 1 / auto / 3;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.55em;
-  min-height: max(var(--tap), 3.1 * var(--u));
-  padding: 0.4em;
-  font-weight: 700;
-  cursor: pointer;
+  column-gap: 3.2em;
+  margin-top: max(4px, 7cqh - 22.4px);
+  font-weight: 500;
+  white-space: nowrap;
 }
-#modes svg {
-  font-size: 1.5em;
+#modes {
+  display: flex;
+  column-gap: 1.6em;
+}
+/* As wide as the longest of the three words, so that nothing moves with the place. */
+.cell {
+  display: inline-grid;
+}
+.cell > span {
+  grid-area: 1 / 1;
+  visibility: hidden;
+}
+:is([data-course='porto'], [data-course='douro']) .cell > :nth-child(1),
+[data-course='newyork'] .cell > :nth-child(2),
+[data-course='kyoto'] .cell > :nth-child(3) {
+  visibility: visible;
+}
+/* Not a choice but a way to another page, so it has a sign before it like the tools. */
+#practice {
+  gap: 0.45em;
+  opacity: 0.88;
+  transition: opacity 0.08s;
+}
+#practice svg {
+  font-size: 1.15em;
+}
+#practice:focus-visible {
+  opacity: 1;
+}
+/* In place of what one could choose, when the page has nothing but itself. */
+.sorry {
+  grid-area: 3 / 1 / auto / 3;
+  margin: max(4px, 7cqh - 22.4px) var(--right) 0 var(--left);
+  line-height: 1.5;
+  text-shadow: var(--soft);
+}
+@media (scripting: none) {
+  #home > :is(#start, .more),
+  .tools {
+    display: none;
+  }
+  /* The typeface of the page has only the letters that the game itself needs. */
+  noscript {
+    display: contents;
+    font-family: system-ui, sans-serif;
+  }
 }
 #start {
-  min-height: calc(4.4 * var(--u));
-  font-size: 1.65em;
-  letter-spacing: 0.12em;
+  position: relative;
+  grid-area: 2 / 1;
+  isolation: isolate;
+  padding: 0 1.3em 0.14em var(--left);
+  color: var(--ink);
+  font-size: var(--middle);
+  font-weight: 900;
 }
-.more .plate {
-  --face: var(--ink);
-  --line: transparent;
-  min-height: var(--tap);
-  background: #0d2258cc;
-  box-shadow: var(--ring);
-}
-.tools {
+/* A strip of course tape that comes in from the edge of the screen. The line goes on
+   where it ends, and there it closes into the rider. */
+#start i {
   position: absolute;
-  z-index: 3;
-  top: var(--top);
-  right: var(--right);
+  inset: 0;
+  z-index: -1;
+  background: var(--tape);
+  clip-path: circle(150% at var(--heart, 100% 50%));
+  transition: clip-path 0.26s cubic-bezier(0.3, 0, 0.6, 1);
+}
+/* Whoever means it draws the tape on along the line, and whoever presses it lets it
+   spring back. */
+#start i::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 calc(100% - 1px);
+  width: 15px;
+  background: inherit;
+  scale: 0 1;
+  transform-origin: 0;
+  transition: scale 0.12s ease-out;
+}
+#start:focus-visible i::after {
+  scale: 1;
+}
+/* It lies on the tape already, so the keyboard shows by a line below the word. */
+#start:focus-visible span {
+  text-decoration: underline 0.12em;
+  text-underline-offset: 0.2em;
+}
+#start:active i::after {
+  scale: 0.57 1;
+  transition-duration: 0.05s;
+}
+#way {
+  grid-area: 2 / 2 / 5 / 4;
+  margin: calc(var(--block) / 2) var(--right) calc(1.62 * var(--big) + 17.6px) 0;
+}
+/* What there is to beat, as large as the names and on their baseline. */
+#finish {
+  grid-area: 4 / 3;
+  align-self: baseline;
   display: flex;
-  gap: 0.5rem;
+  align-items: last baseline;
+  gap: 0.5em;
+  margin-right: var(--right);
+  line-height: 1.2;
+  white-space: nowrap;
 }
-#loading {
-  z-index: 4;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 1.2em;
-  background: #0d2258d9;
-  color: #fff;
-  font-weight: 600;
-  font-size: calc(1.15 * var(--u));
+/* Two rows beside a name. When the type is set larger, they still have to fit there. */
+#finish > span {
+  display: grid;
+  font-size: min(var(--text), max(14px, 2.7cqh));
+  text-align: right;
 }
-[data-state='loading'] :is(#sign, #menu, .tools) {
-  opacity: 0;
+#finish b {
+  font-size: var(--big);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
 }
-#loading svg {
-  padding: 0.12em;
-  border-radius: 50%;
-  background: var(--glaze);
-  color: var(--cobalt);
-  font-size: 6em;
-  stroke: none;
+#finish b.won {
+  color: var(--tape);
+}
+#finish svg {
+  font-size: calc(0.85 * var(--big));
+  vertical-align: -0.2em;
 }
 
-/* Riding ----------------------------------------------------------------- */
-#world {
-  touch-action: none;
-  content-visibility: auto;
-  contain-intrinsic-size: auto none auto 100vh;
+/* The type of the start screen leaves at once, and the button closes into the dot. */
+h1,
+.tools,
+#home > * {
+  transition: opacity 0.16s;
+}
+#finish,
+#game:not([data-state='home']) :is(h1, #home > *),
+[data-menu] :is(h1, .tools, #home > *),
+:is([data-state='loading'], [data-state='flight']) .tools {
+  opacity: 0;
+}
+#game.drawn[data-state='home']:not([data-menu]) #finish {
+  opacity: 1;
+  transition-duration: 0.3s;
+}
+#home,
+h1 {
+  visibility: visible;
+}
+#game:not([data-state='home']) :is(h1, #home) {
+  visibility: hidden;
+  transition:
+    visibility 0s 0.3s,
+    opacity 0.16s;
+}
+#game:not([data-state='home']) #start {
+  opacity: 1;
+}
+#game:not([data-state='home']) #start i {
+  clip-path: circle(0 at var(--heart, 100% 50%));
+}
+#start span {
+  transition: opacity 0.1s;
+}
+#game:not([data-state='home']) #start span {
+  opacity: 0;
+}
+
+/* Loading: the names of the sections as the light on the line passes them, and how to
+   steer, for whoever has to wait long enough to read. */
+#loading {
+  visibility: hidden;
+  pointer-events: none;
+  transition: visibility 0s 0.6s;
+}
+#loading > * {
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.slow #loading {
+  visibility: visible;
+  transition: none;
+}
+.slow #loading > * {
+  opacity: 1;
+  transition: opacity 0.3s;
+}
+/* It may be read to its end while the camera sets off. */
+[data-state='flight'] #steer {
+  transition-delay: 0.35s;
+}
+#passing span {
+  position: absolute;
+  /* Below the line, clear of the post at the finish. */
+  padding-block: 0.55em 0.3em;
+  font-size: calc(0.8 * var(--big));
+  font-weight: 900;
+  line-height: 1.2;
+  white-space: nowrap;
+  animation: come 0.2s ease-out;
+}
+@keyframes come {
+  from {
+    opacity: 0;
+  }
+}
+#steer {
+  position: absolute;
+  bottom: calc(var(--bottom) + 12px);
+  left: var(--left);
+  max-width: calc(100% - var(--left) - var(--right));
+  font-size: calc(1.1 * var(--text));
+}
+#steer span span {
+  display: inline-block;
+}
+kbd {
+  display: inline-block;
+  font: inherit;
+  font-weight: 900;
+}
+/* Two arrows side by side are two keys. */
+kbd + kbd {
+  margin-left: 0.3em;
+}
+.by-touch {
+  display: none;
+}
+
+/* Riding -------------------------------------------------------------------- */
+#hud {
+  font-size: var(--text);
+  text-shadow:
+    0 0 0.875rem color-mix(in srgb, var(--ink) 60%, transparent),
+    0 0 0.25rem var(--ink),
+    0 0 0.125rem var(--ink);
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.16s;
+}
+#game:is([data-state='flight'], [data-state='race'], [data-state='crashed']) #hud {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.3s;
+}
+/* It comes up with the first number, and a thumb that is there before it counts. */
+#game[data-state='flight'] #hud {
+  transition-delay: 0.8s;
 }
 #vignette {
   pointer-events: none;
-  background:
-    radial-gradient(44% 34% at 50% 104%, #0b1a4599, #0b1a4500),
-    linear-gradient(#0b1a4559, #0b1a4500 24%);
-}
-#vignette::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  box-shadow: inset 0 0 12cqw 2cqw #0b1a45;
+  background: radial-gradient(farthest-corner, transparent 56%, var(--ink));
   opacity: 0;
-  transition: opacity 0.25s;
+  transition: opacity 0.2s;
 }
-#vignette.hit::after,
-[data-state='crashed'] #vignette::after {
+#vignette.hit,
+[data-state='crashed'] #vignette {
   opacity: 0.8;
-  transition-duration: 0s;
-}
-#hud {
-  --speed: clamp(3.75rem, 14cqh, 12rem);
-  --rim: 0.23rem;
-  pointer-events: none;
-  color: #fff;
-  font: 700 calc(1.12 * var(--u)) / 1.1 var(--figures);
-}
-/* White letters with a rim of ink read on cloud, sunset and tunnel alike. */
-#ride,
-#speedo,
-#remaining,
-.count {
-  -webkit-text-stroke: var(--rim) var(--ink);
-  paint-order: stroke fill;
+  transition-duration: 0.03s;
 }
 #ride,
-#map,
-#speedo,
 #basket,
+#speedo,
 #cue,
-#countdown,
 #status,
 #hints,
-#touch {
+#verdict,
+#touch > * {
   position: absolute;
 }
+:is(#ride, #cue, #status, .count) {
+  text-shadow: var(--close);
+}
+#timer,
+#split,
+#goal,
+#speed,
+#cueValue,
+.count,
+#here {
+  font-variant-numeric: tabular-nums;
+}
 #ride {
+  --wide: min(18 * var(--text), 28cqw);
   top: var(--top);
   left: var(--left);
+  white-space: nowrap;
 }
 .clock {
   display: flex;
   align-items: center;
-  gap: 0.6em;
+  gap: 0.75em;
+  line-height: 1;
 }
 #timer {
-  contain: layout style;
-  font: 700 2.3em/1 var(--figures);
-  font-variant-numeric: tabular-nums;
-}
-#timer small {
-  font-size: 0.64em;
+  font-size: calc(3.3 * var(--text));
+  font-weight: 800;
 }
 #split,
 #mode {
-  padding: 0.2em 0.5em;
-  border-radius: 0.3em;
-  background: var(--cobalt);
-  -webkit-text-stroke: 0;
-  font-size: 1.2em;
+  font-size: calc(1.6 * var(--text));
+  font-weight: 800;
 }
 #split.ahead {
-  background: var(--custard);
-  color: var(--ink);
+  color: var(--tape);
 }
-#mode {
-  font: 700 0.9em/1.3 var(--words);
-}
-#tiles {
-  display: flex;
-  gap: 2px;
-  margin-top: 0.45em;
-}
-#tiles .tile {
-  width: 1.9em;
-  background: #0d225880;
-  box-shadow: inset 0 0 0 1.5px #ffffffd9;
-}
-#tiles .tile b {
-  position: absolute;
-  inset: 0;
-  background: var(--custard);
-  transform: scaleX(0);
-  transform-origin: left;
-}
-#tiles .now {
-  background: var(--glaze);
-}
-#tiles .now.late b {
-  background: var(--grout);
-}
-#tiles .missed {
-  background: #ffffffa6;
-  box-shadow: none;
-}
-#tiles .won {
-  background: var(--glaze);
-  box-shadow: none;
-}
-#tiles :is(.won, .missed) b {
-  display: none;
+#strip {
+  --thick: 3;
+  --tick: 5;
+  --post: 9;
+  width: var(--wide);
+  height: calc(2.6 * var(--text));
+  margin-top: calc(1.1 * var(--text));
 }
 .goal {
   display: flex;
   align-items: baseline;
-  gap: 0.7em;
-  margin-top: 0.5em;
-}
-#district {
-  font: 400 1.3em/1.1 var(--names);
-}
-#goal {
-  font-variant-numeric: tabular-nums;
-}
-#map {
-  left: var(--left);
-  bottom: var(--shelf);
-  --size: calc(9 * var(--u));
-}
-#map svg {
-  display: block;
-  width: var(--size);
-  height: var(--size);
-  margin-inline: auto;
-  mask-image: radial-gradient(#000 52%, #0000 70%);
-}
-#map use {
-  stroke-width: 3.4;
-  stroke: #fff;
-}
-#map .casing {
-  stroke-width: 7;
-  stroke: var(--ink);
-}
-#pointer {
-  fill: var(--custard);
-  stroke: var(--ink);
-}
-#remaining {
-  display: block;
-  text-align: center;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-#speedo {
-  bottom: var(--shelf);
-  left: 50%;
-  translate: -50%;
-  text-align: center;
-}
-#speed {
-  --rim: 0.4rem;
-  contain: layout style;
-  display: block;
-  min-width: 1.9em;
-  font: 700 var(--speed) / 0.86 var(--figures);
-  font-variant-numeric: tabular-nums;
-  -webkit-text-stroke: var(--rim) var(--ink);
-}
-.under {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.6em;
-  margin-top: 0.5em;
-  text-align: right;
-}
-#stance {
-  text-align: left;
+  justify-content: space-between;
+  width: var(--wide);
+  margin-top: 0.85em;
   font-weight: 700;
-  white-space: nowrap;
+  line-height: 1.4;
+  transition: opacity 0.2s;
 }
-#basket {
-  right: var(--right);
-  bottom: var(--shelf);
+/* Below the line only when it has arrived, and when the letters of the place are gone. */
+:is([data-state='flight'], .fresh) .goal {
+  opacity: 0;
+}
+.goal b {
+  font-size: 1.2em;
+  font-weight: 800;
+}
+/* What became of a section, in the place of its goal. A strip of the tape that marks out
+   the course comes in from the edge of the screen for one that was won. */
+#verdict {
+  bottom: -0.55em;
+  left: calc(-1 * var(--left));
   display: flex;
-  align-items: flex-end;
-  gap: 0.7em;
+  align-items: baseline;
+  gap: 0.9em;
+  padding: 0.35em 1.3em 0.5em var(--left);
+  font-weight: 700;
+  line-height: 1.4;
+  visibility: hidden;
+  clip-path: inset(0 100% 0 0);
+  transition:
+    clip-path 0.16s ease-in,
+    visibility 0s 0.16s;
+}
+#verdict b {
+  font-size: 1.2em;
+  font-weight: 800;
+}
+#verdict.on {
+  visibility: visible;
+  clip-path: inset(0);
+  transition: clip-path 0.22s ease-out;
+}
+#verdict.won {
+  background: var(--tape);
+  color: var(--ink);
+  text-shadow: none;
+}
+.judged .goal {
+  visibility: hidden;
+}
+
+/* The box of the second mode comes in from the other edge: six places to fill. */
+#basket {
+  top: calc(var(--top) + var(--tap) + 0.7 * var(--text));
+  right: 0;
+  text-align: right;
 }
 #nataBox {
   position: relative;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 0.2em;
-  width: 8.2em;
-  padding: 0.4em;
-  border-radius: 0.4em;
-  background: var(--glaze);
-  box-shadow:
-    inset 0 0 0 0.16em var(--cobalt),
-    0 0.2em 0.7em #0d225866;
+  display: flex;
+  gap: 0.4em;
+  padding: 0.45em var(--right) 0.45em 0.8em;
+  background: color-mix(in srgb, var(--shadow) 50%, transparent);
 }
 #nataBox i {
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: var(--pale);
+  width: 2em;
+  height: 2em;
+}
+[data-course='kyoto'] #nataBox i {
+  width: 1.3em;
+  height: 4.2em;
 }
 #nataBox svg {
   display: block;
   width: 100%;
   height: 100%;
-  opacity: 0;
+  filter: brightness(0) invert(1);
+  opacity: 0.3;
 }
 #nataBox .full svg {
+  filter: none;
   opacity: 1;
 }
-.count {
+/* A full box is closed with a strip of the tape, and on it stands how many there are. */
+#sealed {
+  position: absolute;
+  inset: calc(50% - 0.9em) 0;
   display: grid;
-  gap: 0.2em;
-  font-variant-numeric: tabular-nums;
+  place-content: center end;
+  padding: 0 var(--right) 0.1em 0;
+  background: var(--tape);
+  color: var(--ink);
+  font-size: 1.6em;
+  font-weight: 900;
+  text-shadow: none;
+  clip-path: inset(0 0 0 100%);
+  transition: clip-path 0.16s ease-in;
 }
-#boxCount span {
-  margin-right: 0.18em;
-  font-size: 2.2em;
-  line-height: 1;
+.packed #sealed {
+  clip-path: inset(0);
+  transition: clip-path 0.2s ease-out;
 }
-#nataCount {
-  white-space: nowrap;
-}
-/* The lid of a box that has just been filled. */
-#nataBox::after {
-  content: '';
+/* One that was not full is lost. What is missing is said before it goes. */
+#lacking {
   position: absolute;
   inset: 0;
-  border-radius: inherit;
-  background: linear-gradient(176deg, #ffffff2b, #fff0 48%) var(--cobalt);
-  box-shadow:
-    inset 0 0 0 0.18em var(--cobalt),
-    inset 0 0 0 0.3em var(--wash);
+  display: grid;
+  place-content: center end;
+  padding: 0 var(--right) 0.1em 0;
+  background: color-mix(in srgb, var(--ink) 78%, transparent);
+  font-size: 1.3em;
+  font-weight: 800;
   opacity: 0;
 }
-.packed #nataBox::after {
+.spoiled #lacking {
   opacity: 1;
-  transition: opacity 0s 0.5s;
 }
+.spoiled #nataBox svg {
+  opacity: 0;
+}
+.count {
+  margin: 0.35em var(--right) 0 0;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.count b {
+  font-size: 1.5em;
+  font-weight: 800;
+}
+#boxCount {
+  font-size: 2.4em;
+}
+#nataCount {
+  margin-left: 0.9em;
+}
+
+#speedo {
+  left: var(--left);
+  bottom: var(--bottom);
+  line-height: 1.4;
+}
+#speed {
+  display: block;
+  font-size: calc(4.8 * var(--text));
+  font-weight: 900;
+  line-height: 0.95;
+}
+#speedo p {
+  display: flex;
+  gap: 0.75em;
+  font-weight: 700;
+}
+#stance {
+  font-weight: 800;
+}
+/* What riders need most: a sign on the side to which it goes, a word, and how far it is. */
 #cue {
   top: var(--top);
   left: 50%;
   translate: -50%;
-  display: flex;
-  align-items: center;
-  gap: 0.6em;
-  padding: 0.55em 0.9em;
-  font: 700 1.25em/1.2 var(--words);
+  display: grid;
+  grid-template: auto auto / auto auto;
+  align-content: center;
+  column-gap: calc(0.9 * var(--text));
+  line-height: 1.1;
   white-space: nowrap;
 }
 #cue svg {
-  font-size: 1.6em;
+  grid-row: 1 / 3;
+  align-self: center;
+  font-size: calc(5 * var(--text));
+  stroke-width: 2.6;
+  filter: var(--around);
+}
+#cueText {
+  align-self: end;
+  min-width: calc(6.6 * var(--text));
+  font-size: calc(1.4 * var(--text));
+  font-weight: 800;
+}
+#cueValue {
+  min-height: 1.1em;
+  font-size: calc(2.7 * var(--text));
+  font-weight: 900;
 }
 #cue[data-kind='left'] svg {
   transform: scaleX(-1);
 }
+#cue[data-kind='right'] {
+  text-align: right;
+}
 #cue[data-kind='right'] svg {
-  order: 1;
+  grid-column: 2;
 }
-#cueValue {
-  font: 700 1.15em/1 var(--figures);
-  font-variant-numeric: tabular-nums;
-}
-#cueValue:empty {
-  display: none;
+#cue[data-kind='right'] :is(#cueText, #cueValue) {
+  grid-column: 1;
 }
 #status {
-  top: calc(var(--top) + 4.6 * var(--u));
+  top: calc(var(--top) + 7.6 * var(--text));
   left: 50%;
   translate: -50%;
-}
-.note {
   display: flex;
-  align-items: center;
-  gap: 0.2em 0.7em;
-  padding: 0.55em 0.95em;
-  font: 700 1.05em/1.3 var(--words);
+  column-gap: 0.8em;
+  /* Beside the row with the section, however large the type. */
+  font-size: min(1.5 * var(--text), 2.4cqw);
+  font-weight: 800;
+  line-height: 1.3;
   white-space: nowrap;
 }
-/* A section result: the tile, its name, and the time beneath. */
-.note:has(.tile) {
-  display: grid;
-  font-size: min(1.05em, 4.2cqw);
-  grid-template: 'tile name name' 'tile time verdict' / auto auto 1fr;
-}
-.note .tile {
-  grid-area: tile;
-  width: 3.3em;
-  box-shadow: 0 0 0 1px var(--grout);
-}
-.note [lang] {
-  grid-area: name;
-  font: 400 1.25em/1.2 var(--names);
-}
-.note b {
-  font: 700 1.25em/1.2 var(--figures);
-}
-.note mark {
-  padding: 0.05em 0.5em;
-  border-radius: 0.3em;
-  background: var(--custard);
-  color: inherit;
-}
-/* A fall is explained where the speed was. */
 [data-state='crashed'] :is(#speedo, #cue) {
   visibility: hidden;
 }
+/* The burst takes the middle. What happened stands under it. */
 [data-state='crashed'] #status {
-  top: auto;
-  bottom: calc(var(--shelf) + 1.4 * var(--u));
-}
-#countdown {
-  top: 38%;
-  left: 50%;
-  translate: -50% -50%;
-}
-#countdown .tile {
-  display: grid;
-  place-items: center;
-  width: clamp(6rem, 24cqh, 15rem);
-  box-shadow: 0 0.5rem 2rem #0b142b80;
-}
-#countdown .tile svg {
-  position: absolute;
-  inset: 0;
-}
-#countdown b {
-  position: relative;
-  font: 700 clamp(4.4rem, 18cqh, 11rem) / 1 var(--figures);
-}
-#countdown .go {
-  padding: 0.3em 0.8em;
-  font: 700 clamp(1.6rem, 6cqh, 3.4rem) / 1.2 var(--words);
-  white-space: nowrap;
+  top: 71%;
+  font-size: calc(2.1 * var(--text));
+  font-weight: 900;
 }
 #hints {
-  top: calc(38% + clamp(3rem, 12cqh, 7.5rem) + 1.2em);
+  top: 62%;
   left: 50%;
-  translate: -50%;
-  display: grid;
-  gap: 0.5em;
-  justify-items: center;
-  font: 700 min(1.05em, 4.2cqw) / 1.4 var(--words);
+  translate: -50% -50%;
+  font-size: 1.1em;
+  font-weight: 700;
   white-space: nowrap;
 }
-.keys-hint {
-  display: flex;
-  gap: 1.4em;
-  padding: 0.6em 1em;
-  border-radius: 0.5rem;
-  background: #0d2258d9;
+/* The deck in front of the bike can be very light. */
+#hints::before {
+  content: '';
+  position: absolute;
+  inset: calc(-3 * var(--text)) calc(-6 * var(--text));
+  z-index: -1;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--ink) 34%, transparent) 40%,
+    color-mix(in srgb, var(--ink) 18%, transparent) 68%,
+    color-mix(in srgb, var(--ink) 4%, transparent) 90%,
+    transparent
+  );
 }
-.drag-hint {
-  display: none;
+#hints kbd {
+  margin-right: 0.3em;
 }
-kbd {
-  display: inline-block;
-  min-width: 1.9em;
-  margin-right: 0.35em;
-  padding: 0.15em 0.45em;
-  border: 1px solid var(--grout);
-  border-bottom-width: 3px;
-  border-radius: 0.3em;
-  background: var(--glaze);
-  color: var(--ink);
-  font: 700 0.95em/1.5 var(--figures);
-  text-align: center;
+/* On the lane, which is no wider than this between two banners. */
+#hints span + span {
+  margin-left: 1.2em;
 }
+
+/* For thumbs: four plates of a controller that point where they take the bike, seen through
+   until they are held. The finger may land on the whole square. */
 #touch {
   display: none;
-  inset-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right));
-  bottom: max(1rem, env(safe-area-inset-bottom));
-  justify-content: space-between;
 }
-#touch div {
+#hud {
+  --key: min(18.5cqw, 84px);
+  --low: max(20px, env(safe-area-inset-bottom) + 8px);
+}
+#touch > * {
+  bottom: var(--low);
   display: flex;
-  gap: 0.6rem;
+  gap: 12px;
+}
+#touch > :first-child {
+  left: var(--left);
+}
+#touch > :last-child {
+  right: var(--right);
 }
 #touch button {
+  position: relative;
+  isolation: isolate;
   display: grid;
-  place-items: center;
+  place-content: center;
   width: var(--key);
   height: var(--key);
-  background: #0d2258a6;
-  box-shadow:
-    inset 0 0 0 2px #0d225800,
-    inset 0 0 0 3.5px var(--wash);
+  font-size: calc(1.1 * var(--text));
+  font-weight: 800;
+  line-height: 1;
   pointer-events: auto;
   touch-action: none;
-  font: 700 max(0.95rem, 0.23 * var(--key)) / 1 var(--words);
+}
+#touch button::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: color-mix(in srgb, var(--shadow) 72%, transparent);
+  clip-path: polygon(0 30%, 50% 0, 100% 30%, 100% 100%, 0 100%);
+}
+#touch [data-hold='brake']::before {
+  rotate: 180deg;
+}
+#touch [data-hold='left']::before {
+  rotate: -90deg;
+}
+#touch [data-hold='right']::before {
+  rotate: 90deg;
 }
 #touch .down {
-  background: var(--custard);
   color: var(--ink);
-  --line: var(--ink);
+  text-shadow: none;
+}
+#touch .down::before {
+  background: var(--tape);
 }
 #touch svg {
-  font-size: 1.75rem;
+  justify-self: center;
+  font-size: calc(0.4 * var(--key));
+  stroke-width: 1.5;
+}
+#touch [data-hold='left'] svg {
+  rotate: -90deg;
 }
 #touch [data-hold='right'] svg {
-  rotate: 180deg;
+  rotate: 90deg;
+}
+#touch [data-hold='brake'] svg,
+#touch [data-hold='pedal'] svg {
+  display: none;
 }
 #dragZone {
   display: none;
@@ -926,17 +1233,8 @@ kbd {
   pointer-events: auto;
   touch-action: none;
 }
-
-/* While riding, everything that is not a direction or a result steps back. */
-[data-state='race'] .icon.plate,
-[data-state='crashed'] .icon.plate {
-  background: #0d225899;
-  box-shadow: var(--ring);
-}
-[data-state='finished'] #hud {
-  visibility: hidden;
-}
-#game.clean :is(#ride, #map, #speedo, #basket, #cue, #status, #hints) {
+#game.clean :is(#ride, #speedo, #basket, #cue, #status, #hints),
+#game.clean:not([data-state='home'], [data-state='loading'], [data-state='flight'], [data-menu]) :is(#profile, #shade) {
   display: none;
 }
 #game.clean #vignette {
@@ -1036,785 +1334,1162 @@ kbd {
   }
 }
 
-/* Panels ----------------------------------------------------------------- */
-dialog {
-  width: min(29rem, 100cqw - 1.5rem);
-  max-width: none;
-  max-height: calc(100cqh - 1.5rem);
-  padding: clamp(1.25rem, 7cqw, 1.75rem);
-  border: 1px solid transparent;
-  border-radius: 0.75rem;
-  background: var(--glaze);
-  color: var(--ink);
-  box-shadow:
-    inset 0 0 0 5px var(--glaze),
-    inset 0 0 0 6.5px var(--cobalt),
-    0 1.5rem 4rem #0b142b99;
-  flex-direction: column;
-  overflow: hidden auto;
-  overscroll-behavior: contain;
+/* Menus: big lines of type before the picture, which stands still. */
+#game:is([data-menu='instructions'], [data-menu='options'], [data-menu='problem']) #profile {
   opacity: 0;
-  transition:
-    opacity 0.18s,
-    overlay 0.18s,
-    display 0.18s;
-  transition-behavior: allow-discrete;
 }
-dialog[open] {
-  display: flex;
-  opacity: 1;
-}
-dialog > * {
-  flex: none;
-}
-/* Heading and buttons stay put, what is between them scrolls. */
-.body {
-  flex: 0 1 auto;
-  min-height: 4rem;
-  margin: 1rem -0.75rem 0;
-  padding-inline: 0.75rem;
+dialog {
+  --row: max(var(--tap), 8cqh);
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  padding: var(--top) var(--right) var(--bottom) var(--left);
+  border: 0;
+  background: none;
+  color: #fff;
   overflow: hidden auto;
   overscroll-behavior: contain;
-}
-.body:focus-visible {
-  outline: 3px solid var(--cobalt);
-  outline-offset: -3px;
-}
-.body:not(:has(> :not([hidden]))) {
-  display: none;
-}
-/* A sentence or two never needs to scroll. */
-.body:has(> p:not([hidden])) {
-  flex: none;
-  min-height: 0;
 }
 dialog::backdrop {
-  background: #0d2258b8;
-  opacity: 0;
-  transition:
-    opacity 0.18s,
-    overlay 0.18s,
-    display 0.18s;
-  transition-behavior: allow-discrete;
-}
-dialog[open]::backdrop {
-  opacity: 1;
-}
-@starting-style {
-  dialog[open],
-  dialog[open]::backdrop {
-    opacity: 0;
-  }
-}
-#dismiss {
-  position: absolute;
-  top: 0.75rem;
-  right: 0.75rem;
-  border-radius: 0.5rem;
-  color: var(--cobalt);
-}
-#caption {
-  font: 400 1.25rem/1.2 var(--names);
-  color: var(--cobalt);
-}
-#caption:empty {
-  display: none;
+  background: none;
 }
 hgroup {
-  margin-right: 2.5rem;
+  display: flex;
+  align-items: baseline;
+  gap: 1.2em;
+  min-height: var(--tap);
+  margin-bottom: calc(15cqh - var(--tap));
 }
 h2 {
-  font: 700 clamp(1.2rem, 6cqw, 1.6rem) / 1.35 var(--figures);
-  text-wrap: balance;
-  word-break: keep-all;
+  flex: none;
+  font-size: calc(1.6 * var(--text));
+  font-weight: 800;
+  line-height: var(--tap);
 }
-dialog p,
-.rules li,
-.keys {
-  font-size: 0.95rem;
-  line-height: 1.7;
-  text-wrap: pretty;
+/* A line of a menu. The one that is meant lies on the tape, which comes in from the edge
+   of the screen as at the start. */
+#choices button,
+.row {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  min-height: var(--row);
+  margin-left: calc(-1 * var(--left));
+  padding: 0 1.1em 0.1em var(--left);
+  line-height: 1.2;
+  text-align: left;
+}
+#choices button {
+  gap: 1em;
+  font-size: var(--big);
+  outline: none;
+  box-shadow: none;
+}
+#choices button::before,
+.row::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--tape);
+  scale: 0 1;
+  transform-origin: 0;
+  transition: scale 0.14s ease-out;
+}
+.meant::before {
+  scale: 1 !important;
+}
+#game .meant {
+  color: var(--ink);
+  text-shadow: none;
+}
+.meant span {
+  font-weight: 900;
+}
+#choices small {
+  font-size: calc(1.2 * var(--text));
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+/* Places to practise, and how far it is from each. */
+[data-page='training'] #choices {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+}
+[data-page='training'] #choices button {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / 3;
+}
+
+/* The line larger, with the rider on it. */
+#rest {
+  --thick: 4;
+  --tick: 9;
+  --post: 18;
+  position: absolute;
+  inset: auto var(--right) 13cqh var(--left);
+  height: 13cqh;
+  pointer-events: none;
+}
+#here {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: none;
+  gap: 0.7em;
+  padding-bottom: 1em;
+  font-size: calc(1.3 * var(--text));
+  line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
+}
+:is([data-page='pause'], [data-page='training']) #here {
+  display: flex;
+  animation: come 0.2s 0.3s backwards;
+}
+/* It stands in the list already. */
+[data-page='training'] #here span {
+  display: none;
+}
+
+/* Settings: a word, and what it can be. The rider stands at what it is. */
+#options {
+  max-width: calc(41 * var(--text));
+  font-size: calc(1.35 * var(--text));
+}
+.row {
+  --row: max(var(--tap), 7.4cqh);
+  justify-content: space-between;
+  gap: 2em;
+}
+#options label {
+  outline: none;
+  box-shadow: none;
+}
+.row input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+}
+.name {
+  font-weight: 700;
+  white-space: nowrap;
+}
+.name small {
+  display: block;
+  font-size: calc(1.05 * var(--text));
+  font-weight: 500;
+  white-space: normal;
   word-break: auto-phrase;
 }
-/* Clauses stay whole, so a line breaks between them first. The narrowest screens need the room. */
-@container (width >= 22rem) {
-  .body p > span,
-  #assistNote span {
-    display: inline-block;
-  }
+.either {
+  display: flex;
+  gap: 2em;
+  white-space: nowrap;
+}
+.either label {
+  position: relative;
+}
+.either span {
+  position: relative;
+  display: block;
+  font-weight: 500;
+  opacity: 0.7;
+}
+.meant .either span {
+  opacity: 0.87;
+}
+.either span::before {
+  content: '';
+  position: absolute;
+  top: 0.5em;
+  left: calc(-0.5em - 4px);
+  width: 0.5em;
+  height: 0.5em;
+  border-radius: 50%;
+  background: var(--tape);
+  scale: 0;
+  transition: scale 0.15s;
+}
+.meant .either span::before {
+  background: currentColor;
+}
+:is(:checked + span, :checked + .either span:first-child, [type='checkbox']:not(:checked) + .either span:last-child) {
+  font-weight: 900;
+  opacity: 1;
+}
+:is(
+    :checked + span,
+    :checked + .either span:first-child,
+    [type='checkbox']:not(:checked) + .either span:last-child
+  )::before {
+  scale: 1;
+}
+
+.row:has(:disabled) :is(.name, .either) {
+  opacity: 0.6;
+}
+/* Good to know, but nothing one could change, so it is not among the rows. */
+#drawnBy {
+  margin-top: calc(1.2 * var(--text));
+  opacity: 0.8;
+}
+dialog:not([data-page='options']) #drawnBy {
+  display: none;
+}
+
+/* How to ride: three rules beside the keys. */
+#instructions {
+  display: grid;
+  grid-template-columns: minmax(0, 30fr) minmax(0, 23fr);
+  gap: 2em calc(5 * var(--text));
+  max-width: calc(72 * var(--text));
+  margin-bottom: calc(2.6 * var(--text));
+  font-size: calc(1.2 * var(--text));
+  line-height: 1.6;
 }
 .rules {
   display: grid;
-  gap: 0.7rem;
+  align-content: start;
+  gap: 1.7em;
 }
-.rules li {
-  display: grid;
-  grid-template-columns: 2rem 1fr;
-  gap: 0.8rem;
+.rules b {
+  display: block;
+  padding-bottom: 0.15em;
+  font-size: 1.5em;
+  font-weight: 800;
+  line-height: 1.4;
 }
-.rules svg {
-  color: var(--cobalt);
-  font-size: 2rem;
+:is(.rules, .keys) span {
+  display: inline-block;
 }
-.rules .figure {
-  stroke: none;
-}
-.touch-info {
-  display: none;
-  margin-top: 0.9rem;
-}
-.keys {
-  margin-top: 1rem;
-}
-.keys div,
-#options label,
-#options .engine {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  border-top: 1px solid var(--grout);
+.keys dt {
+  white-space: nowrap;
 }
 .keys div {
-  padding: 0.4rem 0;
-}
-.keys kbd {
-  margin: 0 0.2em;
-}
-#options label,
-#options .engine {
-  min-height: 3.5rem;
-  padding: 0.55rem 0;
-  font-weight: 600;
-}
-#options > :first-child {
-  border-top: 0;
-}
-#options small {
-  display: block;
-  font-size: 0.8rem;
-  font-weight: 400;
-  line-height: 1.5;
-  text-wrap: pretty;
-  word-break: auto-phrase;
-}
-#options output {
-  font: 700 1rem/1 var(--figures);
-}
-select {
-  min-height: var(--tap);
-  padding: 0.4rem 0.7rem;
-  border: 1.5px solid var(--cobalt);
-  border-radius: 0.5rem;
-  background: #fff;
-  font-weight: 600;
-}
-#options input {
-  position: relative;
-  flex: none;
-  width: 3.5rem;
-  height: 2rem;
-  margin: 0;
-  appearance: none;
-  border: 2px solid var(--cobalt);
-  border-radius: 1rem;
-  background: #fff;
-  transition: background 0.15s;
-}
-#options input::before {
-  content: '';
-  position: absolute;
-  top: 50%;
-  left: 0.25rem;
-  width: 1.3rem;
-  height: 1.3rem;
-  border-radius: 50%;
-  background: var(--cobalt);
-  translate: 0 -50%;
-  transition: translate 0.15s;
-}
-#options input:checked {
-  background: var(--cobalt);
-}
-#options input:checked::before {
-  background: #fff;
-  translate: 1.5rem -50%;
-}
-#options input:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-.score {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.4rem 1.2rem;
+  justify-content: space-between;
+  gap: 1.5em;
+  padding-bottom: 0.7em;
 }
-#finalTime,
-#basketResult b {
-  font: 700 clamp(2.4rem, 13.5cqw, 3.4rem) / 1 var(--figures);
-  font-variant-numeric: tabular-nums;
+.keys dd {
+  font-weight: 800;
+  text-align: right;
 }
-#basketResult {
+.keys kbd + kbd {
+  margin-left: 0.9em;
+}
+#problem {
+  max-width: 34em;
+  text-wrap: balance;
+  word-break: auto-phrase;
+  margin-bottom: 1.6em;
+  font-size: calc(1.3 * var(--text));
+  line-height: 1.7;
+}
+
+/* Results: the time, and the way once more with all there is to say about it. */
+[data-page='results'] hgroup {
+  margin-bottom: 1cqh;
+}
+#lead {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: baseline;
-  gap: 0.3rem;
-  font: 700 1.5rem/1 var(--figures);
-}
-#basketResult span {
-  margin-left: 0.4rem;
-  font-size: 1.1rem;
-}
-/* When natas count, the clock is the smaller figure. */
-#basketResult:not([hidden]) ~ #finalTime {
-  font-size: 1.6rem;
-}
-#recordText {
-  font: 700 1.05rem/1.5 var(--figures);
-}
-#recordText.best {
-  padding: 0.2em 0.8em;
-  border-radius: 0.4em;
-  background: var(--custard);
-}
-#sectionList {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0;
-  margin-top: 1.1rem;
-}
-#sectionList li {
-  position: relative;
-  display: grid;
-  grid-row: span 4;
-  grid-template-rows: subgrid;
-  row-gap: 0;
-  justify-items: center;
-  text-align: center;
-}
-#sectionList .tile {
-  width: 100%;
-  margin-bottom: 0.45rem;
-  box-shadow: inset 0 0 0 1px var(--grout);
-}
-#sectionList .tile:not(.won) {
-  background: var(--pale);
-}
-#sectionList [lang] {
-  font: 400 clamp(0.8rem, 3.9cqw, 0.95rem) / 1.15 var(--names);
-}
-#sectionList b {
-  font: 700 clamp(0.8rem, 4.2cqw, 1.1rem) / 1.4 var(--figures);
+  gap: 0.24em;
+  /* The facts stand beside it. */
+  font-size: min(9 * var(--text), 14cqw);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
   white-space: nowrap;
 }
-#sectionList small {
-  padding-bottom: 0.7rem;
-  font-size: 0.75rem;
+#extra {
+  display: flex;
+  gap: 1em;
+  font-size: 0.24em;
+  font-weight: 800;
 }
-.stats {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.6rem 1.2rem;
-  margin-top: 0.4rem;
-  padding-top: 0.9rem;
-  border-top: 1px solid var(--grout);
+/* Of how many, and so what the start screen has asked for. */
+#lead small {
+  font-size: 0.5em;
+  font-weight: 800;
 }
-.stats dt {
-  font-size: 0.8rem;
+/* What it is worth: against one's own best, and against the goal. */
+#worth {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.6em;
+  margin-top: 0.5em;
+  font-size: calc(1.5 * var(--text));
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
-.stats dd {
-  font: 700 1.25rem/1.3 var(--figures);
+/* A record: the tape at the finish shoots across the screen and leaves the time in its
+   colour. */
+.best :is(#final, #recordText),
+#aim.won {
+  color: var(--tape);
 }
-#choices {
-  display: grid;
-  gap: 0.6rem;
-  margin-top: 1.2rem;
-}
-#choices .button {
-  font-size: 1.05rem;
-}
-#choices .button:not(.primary, .quiet) {
-  --face: var(--glaze);
-  --line: var(--cobalt);
-  box-shadow:
-    inset 0 0 0 1.5px var(--line),
-    var(--ring);
-  color: var(--ink);
-}
-#choices .quiet {
-  color: var(--cobalt);
-  border-radius: 0.5rem;
-  text-decoration: underline;
-  text-underline-offset: 0.3em;
-}
-[data-name='training'] #choices .plate {
+#ribbon {
+  position: absolute;
+  inset: 0 auto 0 calc(-1 * var(--left));
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-inline: 0.9em;
-  font-size: min(1.05rem, 4.4cqw);
-  text-align: left;
-  word-break: auto-phrase;
+  width: 100cqw;
+  padding: 0 var(--right) 0 var(--left);
+  background: var(--tape);
+  color: var(--ink);
+  text-shadow: none;
+  clip-path: inset(0 0 0 100%);
 }
-[data-name='training'] b {
-  font: 700 1.1em/1 var(--figures);
-  white-space: nowrap;
+#ribbon strong {
+  font-size: 0.36em;
 }
-
-/* Motion: tiles turn, signs drop in, natas land in their box. ---------------- */
 @media (prefers-reduced-motion: no-preference) {
-  #countdown .tile,
-  #tiles .won,
-  .note .won,
-  #sectionList .won {
-    animation: turn 0.5s var(--settle) backwards;
+  /* The line crosses here on its way down, and the words come when it has passed. */
+  :is(#final, #extra, #worth) {
+    animation: come 0.2s 0.25s backwards;
   }
-  .note .won {
-    animation-delay: 0.12s;
+  .best #ribbon {
+    animation: ribbon 1.5s 0.25s backwards;
   }
-  #sectionList .won {
-    animation-delay: calc(var(--i) * 90ms + 200ms);
+  .best #recordText {
+    animation: won 0.8s;
   }
-  #cue,
-  .note,
-  #split {
-    animation: drop 0.22s ease-out;
+  .best #final {
+    animation:
+      come 0.2s 0.25s backwards,
+      won 0.8s;
   }
-  #nataBox .full svg {
-    animation: land 0.3s var(--settle);
-  }
-  .packed #nataBox::after {
-    animation: close 0.28s 0.5s ease-in backwards;
-    transform-origin: top;
-  }
-  .packed #boxCount {
-    animation: land 0.35s 0.5s var(--settle);
-  }
-  .button,
-  .icon,
-  .card,
-  #modes label {
-    transition: translate 0.1s;
-  }
-  dialog {
-    translate: 0 1rem;
-    transition-property: opacity, translate, overlay, display;
-    transition-duration: 0.18s;
-  }
-  dialog[open] {
-    translate: 0;
-  }
-  @starting-style {
-    dialog[open] {
-      translate: 0 1rem;
+  /* The tape would cut through them on its way. */
+  @container (aspect-ratio >= 1) and (height >= 560px) {
+    .best .facts {
+      animation: come 0.3s 1.7s backwards;
     }
   }
-  #loading svg {
-    animation: roll 2.4s linear infinite;
+}
+@keyframes ribbon {
+  0% {
+    clip-path: inset(0 100% 0 0);
+    animation-timing-function: cubic-bezier(0.2, 0.6, 0.3, 1);
+  }
+  22%,
+  74% {
+    clip-path: inset(0);
+    animation-timing-function: cubic-bezier(0.7, 0, 0.8, 0.4);
   }
 }
-@keyframes turn {
-  from {
-    transform: perspective(20em) rotateY(-92deg);
-  }
-}
-@keyframes drop {
-  from {
-    opacity: 0;
-    transform: translateY(-0.7em);
-  }
-}
-@keyframes land {
-  from {
-    opacity: 0;
-    transform: scale(1.9);
-  }
-}
-@keyframes close {
-  from {
-    transform: scaleY(0);
-  }
-}
-@keyframes roll {
+@keyframes won {
+  from,
   to {
-    transform: rotate(1turn);
+    color: #fff;
+  }
+}
+.facts {
+  position: absolute;
+  top: calc(var(--top) + 0.4 * var(--text));
+  right: var(--right);
+  font-size: calc(1.1 * var(--text));
+  line-height: 1.75;
+  white-space: nowrap;
+}
+.facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: 2em;
+}
+.facts dd {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+#spread {
+  --thick: 4;
+  --tick: 9;
+  --post: 18;
+  height: 14cqh;
+  margin-top: calc(1.6 * var(--text));
+  pointer-events: none;
+}
+/* Names, times and goals hang on threads from the line, as in a road book. */
+#threads {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  stroke-width: 1.5;
+  opacity: 0.5;
+  pointer-events: none;
+}
+#sectionList {
+  position: relative;
+  height: calc(5.6 * var(--text));
+  margin: calc(1.8 * var(--text)) 0 calc(2.2 * var(--text));
+}
+#sectionList li {
+  position: absolute;
+  display: grid;
+  padding: 0 0.9em 0 0.55em;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+#sectionList [lang] {
+  font-weight: 700;
+}
+#sectionList b {
+  font-size: 1.6em;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+#sectionList small {
+  font-size: max(13px, 0.88em);
+}
+#sectionList .won b {
+  color: var(--tape);
+}
+.skipped {
+  opacity: 0.6;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(#threads path, #sectionList li) {
+    animation: come 0.25s calc(0.45s + 0.06s * var(--i)) backwards;
   }
 }
 
-/* Shapes ------------------------------------------------------------------ */
-@container (aspect-ratio < 1) {
-  header,
-  main {
-    --u: clamp(0.875rem, min(4.1cqw, 1.9cqh), 1.625rem);
-    --edge: var(--u);
-    --gap: calc(0.7 * var(--u));
-  }
-  #home {
-    --column: calc(100cqw - var(--left) - var(--right));
-    padding-top: calc(var(--top) + max(var(--tap), 2.7 * var(--u)) + var(--gap));
-  }
-  #sign {
-    height: min(100%, var(--column) / 2, 15.5 * var(--u));
-  }
-  .card {
-    padding-inline: 0.8em;
-  }
-  .card-name {
-    font-size: min(1.65em, 4.6cqw);
-  }
-  .card-best {
-    font-size: min(1.25em, 4.4cqw);
-  }
-  .card-stats {
-    font-size: 0.9em;
+/* Shapes --------------------------------------------------------------------- */
+@container (height >= 1000px) {
+  #way {
+    --thick: 4.5;
+    --tick: 10;
+    --post: 20;
   }
 }
-@container (aspect-ratio < 1) and (height < 640px) {
-  dialog p {
-    line-height: 1.55;
-  }
-  .card {
-    --height: 3.9em;
-    padding-block: 0.75em;
-  }
-  .card-note {
-    display: none;
-  }
-  #start {
-    min-height: calc(3.9 * var(--u));
+@container (width >= 2200px) {
+  #way {
+    --thick: 5.5;
   }
 }
-/* A phone on its side: what starts a ride goes under the right thumb. */
+/* A phone on its side. */
 @container (aspect-ratio >= 1) and (height < 560px) {
-  header,
-  main {
-    --edge: max(0.75rem, 3cqh);
-    --gap: 0.6rem;
+  #way {
+    --thick: 3;
+    --tick: 5;
+    --post: 9;
+    margin-bottom: max(1.62 * var(--big) + 24px, 60px);
   }
-  #home {
-    --column: min(29rem, 56cqw);
-    gap: var(--gap);
+  /* Out of the way of a course that is steep right at the start. */
+  .more {
+    column-gap: 1.2em;
+    margin-top: 15px;
   }
-  .card-name {
-    font-size: min(1.65em, 2.8cqw);
-  }
-  .card-best {
-    font-size: min(1.25em, 2.75cqw);
-  }
-  .card {
-    --height: 2.6em;
-    row-gap: 0;
-    padding-block: 0.7em;
-  }
-  .card-about {
-    gap: 0.2em;
-  }
-  .card-stats {
-    margin-top: -0.35em;
-    font-size: 0.95em;
-    line-height: 1.15;
-  }
-  .card-note {
-    display: none;
-  }
-  #modes .plate {
-    min-height: var(--tap);
-  }
-  .actions {
-    position: fixed;
-    right: var(--right);
-    bottom: var(--bottom);
-    width: min(17rem, 100cqw - var(--column) - var(--left) - var(--right) - var(--gap));
-  }
-}
-/* Narrow cards: the ring makes room for the figures under it, and the steps for the figures above them. */
-@container (aspect-ratio >= 1) and (height < 560px) and (width < 46rem) {
-  .check {
-    width: 1.2em;
-    height: 1.2em;
-  }
-  .check svg {
-    font-size: 0.8em;
-  }
-  .card-stats {
-    margin-top: -0.2em;
-  }
-}
-@container (aspect-ratio >= 1) and (height < 560px) and (width < 40rem) {
-  .card {
-    --height: 3.6em;
-  }
-}
-
-@container ((width >= 46rem) or ((aspect-ratio >= 1) and (height < 560px))) {
-  dialog[data-name='results'] {
-    width: min(46rem, 100cqw - 1.5rem);
-  }
-  #sectionList {
-    grid-template-columns: none;
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(0, 1fr);
-    grid-template-rows: repeat(4, auto);
-  }
-  .stats {
-    grid-template-columns: repeat(4, auto);
-  }
-  [data-name='results'] #choices {
-    grid-template-columns: 1fr 1fr;
-  }
-}
-@container (aspect-ratio >= 1) and (height < 560px) {
-  dialog {
-    width: min(38rem, 100cqw - 1.5rem);
-    padding: 1.1rem 1.4rem;
-  }
-  hgroup {
-    display: flex;
-    flex-direction: row-reverse;
-    justify-content: flex-end;
-    align-items: baseline;
-    gap: 0.8rem;
-  }
-  #caption {
-    font-size: 1.1rem;
-  }
-  h2 {
-    font-size: 1.25rem;
-  }
-  /* The close button shares the heading's line, and the text starts right below it. */
-  #dismiss {
-    top: 0.4rem;
-    right: 0.5rem;
-  }
-  .body {
-    margin-top: 0.6rem;
-  }
-  #choices {
-    margin-top: 0.7rem;
-  }
-  [data-name='training'] #choices {
-    grid-template-columns: 1fr 1fr;
-  }
-  [data-name='training'] #choices .plate {
-    font-size: min(1.05rem, 2.6cqw);
-  }
-  [data-name='pause'] #choices {
-    grid-template-columns: repeat(3, 1fr);
-  }
-  #options label,
-  #options .engine {
-    min-height: 3rem;
-    padding: 0.2rem 0;
-  }
-  [data-name='pause'] #choices :first-child,
-  #choices .quiet {
-    grid-column: 1 / -1;
-  }
-  [data-name='results'] #choices .quiet {
-    grid-column: auto;
-  }
-  #finalTime,
-  #basketResult b {
-    font-size: 2.2rem;
-  }
-  #sectionList {
-    margin-top: 0.5rem;
-  }
-  #sectionList .tile {
-    width: 4rem;
-    margin-bottom: 0.2rem;
-  }
-  #sectionList small {
-    padding-bottom: 0.3rem;
-  }
-  .stats {
-    margin-top: 0.2rem;
-    padding-top: 0.4rem;
-  }
-}
-/* Riding in portrait: the signs move under the clock, the counts under their box. */
-@container (aspect-ratio < 1) {
-  #hud {
-    --speed: clamp(3.75rem, 20cqw, 12rem);
-  }
-  #cue {
-    top: calc(var(--top) + 8.2 * var(--u));
-  }
-  #status {
-    top: calc(var(--top) + 12.8 * var(--u));
-  }
-  #basket {
-    flex-direction: column;
+  #practice {
     gap: 0.35em;
   }
-  #nataBox {
-    width: min(6em, 26cqw);
+  #finish > span > :first-child {
+    display: none;
+  }
+  #modes {
+    column-gap: 1.2em;
+  }
+  #ride {
+    --wide: calc(15 * var(--text));
+  }
+  /* In the middle between the clock and the tools. */
+  #cue,
+  #status {
+    left: calc(50% + 6.5 * var(--text));
+  }
+  /* Below the sign, which may come close with a long word. */
+  #basket {
+    top: calc(var(--top) + 5.7 * var(--text));
+  }
+  [data-mode='natas'] #status {
+    top: calc(var(--top) + 10.3 * var(--text));
+    left: 50%;
+  }
+  [data-course='kyoto'] #nataBox i {
+    width: 1.1em;
+    height: 3.4em;
+  }
+  /* Between the thumbs. */
+  [data-state='crashed'] #status {
+    top: 66%;
+    left: 50%;
+    flex-direction: column;
+    align-items: center;
+    font-size: min(2.1 * var(--text), (100cqw - 2 * var(--left) - 4 * var(--key) - 24px) / 11.5);
+  }
+  /* The menu keeps to the left, and the line lies beside it. */
+  #rest {
+    inset: auto var(--right) 24cqh 49cqw;
+    height: 26cqh;
+  }
+  [data-page='training'] #choices small {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  [data-page='training'] #here span {
+    display: inline;
+  }
+  #options {
+    font-size: calc(1.3 * var(--text));
+  }
+  .row {
+    --row: var(--tap);
+  }
+  /* No room for a line of its own, so it goes to the end of the last one. */
+  #drawnBy {
+    margin-top: calc(-1 * var(--row));
+    line-height: var(--row);
+    text-align: right;
+  }
+  #instructions {
+    margin-bottom: calc(0.7 * var(--text));
+    font-size: calc(1.05 * var(--text));
+  }
+  .rules {
+    gap: 0.8em;
+  }
+  .rules b {
+    padding: 0;
+    font-size: 1.3em;
+  }
+  .keys div {
+    padding-bottom: 0.3em;
+  }
+  #problem {
+    max-width: 44em;
+  }
+  /* The result in five rows: facts, time, line, sections, and what to do now. */
+  [data-page='results'] hgroup {
+    margin: 0;
+  }
+  #results {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: baseline;
+    column-gap: 1.4em;
+  }
+  #lead {
+    font-size: calc(5 * var(--text));
+  }
+  #extra {
+    font-size: 0.32em;
+  }
+  #worth {
+    align-self: last baseline;
+    margin: 0;
+    font-size: calc(1.35 * var(--text));
+  }
+  .facts {
+    top: var(--top);
+    display: flex;
+    gap: 1.5em;
+    font-size: var(--text);
+    line-height: var(--tap);
+  }
+  .facts div {
+    gap: 0.5em;
+  }
+  #spread,
+  #sectionList {
+    grid-column: 1 / 3;
+  }
+  #spread {
+    --thick: 3;
+    --tick: 6;
+    --post: 12;
+    height: 12.5cqh;
+    margin-top: calc(0.7 * var(--text));
+  }
+  #sectionList {
+    height: calc(5.1 * var(--text));
+    margin: calc(0.9 * var(--text)) 0 calc(0.6 * var(--text));
+  }
+  #sectionList li {
+    padding: 0 0.6em 0 0.45em;
+  }
+  #sectionList b {
+    font-size: 1.4em;
+  }
+  [data-page='results'] #choices {
+    display: flex;
+  }
+  [data-page='results'] #choices button + button {
+    margin-left: 0;
+    padding-left: 1.1em;
+  }
+}
+@container (aspect-ratio >= 1) and (width < 800px) {
+  .won .aim {
+    display: none;
+  }
+  #lead {
+    font-size: calc(4.7 * var(--text));
+  }
+  #lead small {
+    font-size: 0.44em;
+  }
+  #extra {
+    font-size: 0.28em;
+  }
+  #results {
+    column-gap: 1em;
+  }
+}
+@container (aspect-ratio >= 1) and (width < 650px) {
+  #practice svg {
+    display: none;
+  }
+  /* The facts need its room, and the time says it as well. */
+  [data-page='results'] hgroup {
+    clip-path: inset(50%);
+  }
+  #lead {
+    font-size: calc(4.1 * var(--text));
+  }
+}
+/* Upright. The hillside below the line is the start button, where the thumb is. */
+@container (aspect-ratio < 1) {
+  #game > * {
+    --edge: clamp(20px, 6.2cqw, 64px);
+    --top: max(4cqh, env(safe-area-inset-top));
+    --big: min(7.2cqw, 4.5cqh, clamp(1.5rem, 3.5cqh, 2.75rem));
+    --middle: min(9.2cqw, clamp(1.75rem, 4.4cqh, 3.6rem));
+    --text: min(4.1cqw, max(2.4cqh, 14px), clamp(0.875rem, 1.9cqh, 1.25rem));
+  }
+  #home {
+    --ground: 21.4cqh;
+    --slope: 10.6cqh;
+    --foot: max(6.4cqh, env(safe-area-inset-bottom) + 20px);
+    grid-template: 1fr auto auto var(--ground) / 1fr;
+    padding-bottom: 0;
+  }
+  #courses {
+    grid-area: 2 / 1;
+    display: grid;
+    grid-template-columns: auto auto;
+    margin-top: 0;
+    line-height: 1.6;
+  }
+  #courses,
+  .more {
+    justify-content: space-between;
+    margin-right: var(--right);
+  }
+  /* They stand on the picture here, not on the ground. */
+  #courses,
+  .more {
+    --quiet: 0.74;
+    text-shadow: var(--soft);
+  }
+  #courses::before {
+    display: none;
+  }
+  #courses label {
+    justify-self: start;
+    align-items: center;
+  }
+  #courses label:nth-of-type(even) {
+    justify-self: end;
+  }
+  #courses :checked + span {
+    font-size: 1em;
+  }
+  /* The rider stands at the place that is chosen. */
+  #courses :checked + span::before {
+    content: '';
+    position: absolute;
+    top: calc(50% - 0.12em);
+    left: -0.17em;
+    width: 0.33em;
+    height: 0.33em;
+    border-radius: 50%;
+    background: var(--tape);
+  }
+  #courses :focus-visible + span::before {
+    display: none;
+  }
+  .more {
+    grid-area: 3 / 1;
+    column-gap: 1.6em;
+    margin-block: 0 max(7px, 4cqh - 26px);
+  }
+  #modes {
+    column-gap: 1em;
+  }
+  /* The sign stands below the clock here, so the sky stays deep a little longer. */
+  #shade::after {
+    --out: 24cqh;
+  }
+  /* The lower part gets darker as well, where the places are to be chosen. */
+  #shade::before {
+    background:
+      var(--graded),
+      linear-gradient(
+        transparent 40%,
+        color-mix(in srgb, var(--ink) 16%, transparent) 46%,
+        color-mix(in srgb, var(--ink) var(--lower, 50%), transparent) 60%
+      );
+  }
+  #start {
+    --heart: var(--left) 0px;
+    grid-area: 4 / 1;
+    display: grid;
+    place-content: end start;
+    padding: 0 var(--right) var(--foot) var(--left);
+    line-height: 1.2;
+    text-align: left;
+    /* Until the line has cut it into shape. */
+    clip-path: polygon(0 0, 100% var(--slope), 100% 100%, 0 100%);
+  }
+  /* The tape cannot go on here. The ground gives way under the thumb instead. */
+  #start i::after {
+    display: none;
+  }
+  #start:active {
+    translate: 0 6px;
+  }
+  /* For menus only. On the start screen the yellow hill is the ground. */
+  #game:is([data-state='home'], [data-state='loading']):not([data-menu]) #hill {
+    translate: 0 12.5%;
+    visibility: hidden;
+  }
+  #way {
+    grid-area: 4 / 1;
+    height: var(--slope);
+    margin: -9px var(--right) 0 var(--left);
+    --thick: 3.5;
+    --tick: 6;
+    --post: 10;
+  }
+  /* On the yellow ground, beside the word for the start. */
+  #finish {
+    z-index: 1;
+    grid-area: 4 / 1;
+    place-self: end;
+    align-items: baseline;
+    padding-bottom: var(--foot);
+    color: var(--ink);
+    line-height: 1;
+    pointer-events: none;
+  }
+  /* As high as that word, and so on the same line. */
+  #finish::before {
+    content: '\200b';
+    content: '\200b' / '';
+    width: 0;
+    margin-right: calc(-0.5 * var(--text));
+    font-size: var(--middle);
+    line-height: 1.2;
+  }
+  #finish b {
+    font-size: calc(0.66 * var(--middle));
+  }
+  #finish b.won {
+    color: inherit;
+  }
+  #finish svg {
+    font-size: calc(0.75 * var(--middle));
+  }
+  #finish > span > :first-child {
+    display: none;
+  }
+  /* The name stands on the tick of its section, and how to steer below the finish. */
+  #passing span {
+    padding-bottom: 0.7em;
+  }
+  #steer {
+    bottom: max(16px, 3cqh, env(safe-area-inset-bottom) + 6px);
+    line-height: 1.35;
+  }
+  /* Beside the clock is the place of the tools, so this goes beside the line. */
+  #ride {
+    --wide: calc(15 * var(--text));
+  }
+  #split,
+  #mode {
+    position: absolute;
+    top: calc(4.3 * var(--text));
+    left: calc(var(--wide) + 0.8 * var(--text));
+  }
+  #cue {
+    top: calc(var(--top) + 12 * var(--text));
+  }
+  /* 8 px within a pair and 30 between the two, on a phone as on a tablet. */
+  #hud {
+    --key: min((100cqw - var(--left) - var(--right) - 46px) / 4, 104px);
+  }
+  #touch > * {
+    gap: 8px;
+  }
+  .tools {
+    --span: 44px;
+  }
+  #status {
+    top: calc(var(--top) + 19 * var(--text));
+    font-size: calc(1.5 * var(--text));
+  }
+  [data-state='crashed'] #status {
+    top: 58%;
+    flex-direction: column;
+    align-items: center;
+    font-size: min(2.1 * var(--text), 7.6cqw);
+  }
+  /* Whoever collects reads how full the box is instead of the goal of the section, so the
+     sign stands where it always does. The line still says what was won. */
+  [data-mode='natas'] :is(.goal, #verdict) {
+    display: none;
+  }
+  #basket {
+    top: calc(var(--top) + 7.6 * var(--text));
+    left: var(--left);
+    display: flex;
+    flex-direction: row-reverse;
+    align-items: center;
+    justify-content: space-between;
+  }
+  #nataBox i {
+    width: 1.6em;
+    height: 1.6em;
   }
   .count {
-    gap: 0.1em;
-    justify-items: end;
+    margin-right: 0;
+  }
+  #boxCount {
+    font-size: 2.1em;
+  }
+  [data-course='kyoto'] #nataBox i {
+    width: 1.1em;
+    height: 3em;
+  }
+  /* A name with its distance below, and more room to the next name than between the two. */
+  [data-page='training'] #choices {
+    --row: max(50px, 8.6cqh);
+  }
+  #rest {
+    bottom: 12cqh;
+    height: 12.5cqh;
+  }
+  [data-page='training'] #choices,
+  [data-page='training'] #choices button {
+    display: block;
+  }
+  [data-page='training'] #choices :is(span, small) {
+    display: block;
+    text-align: left;
+  }
+  [data-page='training'] #choices small {
+    margin-top: 0.2em;
+  }
+  #options {
+    font-size: calc(1.1 * var(--text));
+  }
+  .row {
+    --row: max(var(--tap), 7cqh);
+    gap: 0.8em;
+    padding-block: 0.3em 0.4em;
+    padding-right: 0.7em;
+  }
+  .either {
+    gap: 1.7em;
+  }
+  hgroup {
+    flex-wrap: wrap;
+    gap: 0 1.2em;
+  }
+  /* The longest one still stands in one line. */
+  h2 {
+    font-size: min(1.6 * var(--text), 6.2cqw);
+  }
+  /* All of it on one screen, with the list of keys in a narrow window too. */
+  [data-page='instructions'] hgroup {
+    margin-bottom: calc(9cqh - var(--tap));
+  }
+  #instructions {
+    grid-template-columns: 1fr;
+    gap: 1.5em;
+    margin-bottom: calc(2 * var(--text));
+    font-size: calc(1.05 * var(--text));
+  }
+  .keys div {
+    padding-bottom: 0.5em;
+  }
+  .rules b {
+    font-size: 1.32em;
+  }
+  /* The result, one thing below the other. */
+  [data-page='results'] hgroup {
+    margin: 0;
+  }
+  #lead {
+    font-size: min(9 * var(--text), 21cqw);
+  }
+  #lead small {
+    font-size: 0.42em;
+  }
+  #extra {
+    display: grid;
+    align-content: end;
+    align-self: last baseline;
+    font-size: 0.25em;
+    line-height: 1.25;
+  }
+  #worth {
+    margin-top: 0.2em;
+    font-size: calc(1.3 * var(--text));
+  }
+  /* Only the time has room on the tape. What it is worth stands right below. */
+  #ribbon strong {
+    display: none;
+  }
+  .facts {
+    position: static;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 1.1em;
+    margin-top: 0.9em;
+    font-size: var(--text);
+  }
+  .facts div {
+    gap: 0.5em;
+  }
+  #spread {
+    --thick: 3;
+    --tick: 6;
+    --post: 12;
+    height: 7.5cqh;
+    margin-top: calc(1.5 * var(--text));
+  }
+  #sectionList {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    column-gap: 1.2em;
+    height: auto;
+    margin: calc(1.2 * var(--text)) 0;
+  }
+  #sectionList li {
+    position: static;
+    grid-column: 1 / 4;
+    grid-template-columns: subgrid;
+    align-items: baseline;
+    padding: 0;
+    line-height: 1.55;
+  }
+  #sectionList b {
+    font-size: 1.25em;
+    text-align: right;
+  }
+  [data-page='results'] #choices {
+    --row: max(50px, 7cqh);
+  }
+}
+/* On a tablet the letters of the place reach up to the name of the game. */
+@container (0.7 < aspect-ratio < 1) {
+  h1 svg {
+    width: calc(6.6 * var(--text));
+  }
+}
+/* The letters of the place end where the names begin, and there is less in between. */
+@container (aspect-ratio < 1) and (height < 660px) {
+  #home {
+    --ground: 19cqh;
+    --slope: 8.4cqh;
+    --foot: max(18px, env(safe-area-inset-bottom) + 8px);
+  }
+  .more {
+    margin-block: 0 5px;
+  }
+  hgroup {
+    margin-bottom: calc(11cqh - var(--tap));
+  }
+  #instructions {
+    gap: 1.1em;
+    margin-bottom: calc(1.6 * var(--text));
+  }
+  /* The whole result on one screen, with what to do now in a row below it. */
+  #worth {
+    font-size: calc(1.2 * var(--text));
+  }
+  .facts {
+    margin-top: 0.45em;
+    line-height: 1.45;
+  }
+  #spread {
+    height: 6.5cqh;
+    margin-top: calc(0.8 * var(--text));
+  }
+  #sectionList {
+    margin: var(--text) 0 calc(0.7 * var(--text));
+  }
+  #sectionList li {
+    line-height: 1.32;
+  }
+  [data-page='results'] #choices {
+    display: flex;
+  }
+  [data-page='results'] #choices button {
+    font-size: min(1.4 * var(--text), 5.3cqw);
+    white-space: nowrap;
+  }
+  [data-page='results'] #choices button + button {
+    margin-left: 0;
+    padding-left: 1.1em;
+  }
+}
+/* On a phone the rest is in the settings. */
+@container (width < 600px) or (height < 560px) {
+  #game:not([data-state='home'], [data-state='loading'], [data-state='flight']) :is(#sound, #view) {
+    display: none;
+  }
+}
+@media (hover: hover) {
+  #home label:hover > span,
+  #practice:hover,
+  .icon:hover::before {
+    opacity: 1;
+  }
+  #start:hover:not(:active) i::after {
+    scale: 1;
   }
 }
 @media (any-pointer: coarse) {
-  header,
-  main {
-    --key: clamp(3.5rem, 8.4cqw, 5.25rem);
-    --tap: 3rem;
+  #game > * {
+    --tap: 48px;
+  }
+  /* The names stay clear of the letters in the picture, which may reach down to 48 %. */
+  @container (aspect-ratio < 1) and (height < 800px) {
+    #game > * {
+      --tap: 44px;
+    }
   }
   #touch {
     display: flex;
   }
-  #dragZone,
-  .touch-info {
+  #dragZone {
     display: block;
   }
-  .drag-hint {
-    display: flex;
-    align-items: center;
-    gap: 0.6em;
-    padding: 0.6em 1em;
-    border-radius: 0.5rem;
-    background: #0d2258d9;
-  }
-  .drag-hint svg {
-    font-size: 1.6em;
-  }
-  #game:not([data-state='home'], [data-state='loading']) :is(#sound, #view) {
-    display: none;
-  }
-  [data-state='crashed'] :is(#map, #basket) {
-    visibility: hidden;
-  }
-  #map {
-    left: calc(max(1rem, env(safe-area-inset-left)) + 2 * var(--key) + 1.4rem);
-  }
-  #basket {
-    right: calc(max(1rem, env(safe-area-inset-right)) + 2 * var(--key) + 1.4rem);
-    flex-direction: column;
-    gap: 0.35em;
-  }
-  #nataBox {
-    width: min(6em, 26cqw);
-  }
-  .count {
-    gap: 0.1em;
-    justify-items: end;
-  }
-  #boxCount span {
-    font-size: 1.6em;
-  }
-  @container (aspect-ratio < 1) {
-    header,
-    main {
-      --key: clamp(3.5rem, 17cqw, 5.25rem);
-      --shelf: calc(max(1rem, env(safe-area-inset-bottom)) + var(--key) + 1.1rem);
-    }
-    #map {
-      left: var(--left);
-      --size: min(6.4 * var(--u), 26cqw);
-    }
-    #basket {
-      right: var(--right);
-    }
-  }
-  @container (aspect-ratio >= 1) and (height < 560px) {
-    #map {
-      --size: 5rem;
-    }
-    /* The hint of the countdown needs the room. */
-    #hud:has(#hints:not([hidden])) :is(#map, #basket) {
-      visibility: hidden;
-    }
-  }
-  /* The smallest ones have no room for a sign between clock and pause button, nor for map and box beside the keys. */
-  @container (aspect-ratio >= 1) and (height < 560px) and (width < 46rem) {
-    #cue,
-    #status {
-      left: auto;
-      right: calc(var(--right) + var(--tap) + 0.75rem);
-      translate: none;
-    }
-    #cue {
-      font-size: min(1.25em, 2.6cqw);
-    }
-    #status {
-      top: calc(var(--top) + 4 * var(--u));
-      right: var(--right);
-    }
-    #status .note {
-      font-size: min(1.05em, 2.3cqw);
-    }
-    #countdown {
-      top: 35%;
-    }
-    #countdown .go {
-      padding-inline: 0.6em;
-      font-size: min(1.6rem, 4cqw);
-    }
-    #hints {
-      top: calc(35% + 3.5rem);
-    }
-    #map,
-    #basket {
-      bottom: calc(max(1rem, env(safe-area-inset-bottom)) + var(--key) + 0.7rem);
-    }
-    #map {
-      left: var(--left);
-    }
-    #basket {
-      right: var(--right);
-      flex-direction: row-reverse;
-      gap: 0.6em;
-    }
-    [data-state='crashed'] #status {
-      right: 50%;
-      translate: 50%;
-    }
-  }
-  @container (aspect-ratio >= 1) and (height < 560px) and (width >= 46rem) {
-    .count {
-      display: flex;
-      align-items: baseline;
-      gap: 0.5em;
-    }
+  #speedo {
+    bottom: calc(var(--low) + var(--key) + 0.8 * var(--text));
   }
 }
-/* Laptops with a touchscreen get both kinds of help. */
-@media (any-pointer: coarse) and (not (any-pointer: fine)) {
-  .keys,
-  .keys-hint {
+/* What to say about steering depends on what is in the hand first of all. */
+@media (pointer: coarse) {
+  .by-touch {
+    display: block;
+  }
+  .by-keys {
     display: none;
   }
 }
-@media (any-pointer: fine) and (not (any-pointer: coarse)) {
-  #game.clean[data-state='race'] header:not(:hover, :focus-within) {
+@media (prefers-reduced-motion: no-preference) {
+  dialog {
     opacity: 0;
+    transition:
+      opacity 0.14s,
+      overlay 0.14s,
+      display 0.14s;
+    transition-behavior: allow-discrete;
+  }
+  /* The type follows the ground on which it stands. */
+  dialog[open] {
+    opacity: 1;
+    transition: opacity 0.2s 0.08s;
+  }
+  @starting-style {
+    dialog[open] {
+      opacity: 0;
+    }
   }
 }
+@media (prefers-reduced-motion: reduce) {
+  #start i,
+  #start i::after,
+  #choices button::before,
+  .row::before,
+  .either span::before,
+  #verdict,
+  #sealed {
+    transition: none !important;
+  }
+}
+/* Whoever asks for more contrast gets everything that is quiet at full strength. What is
+   chosen still stands out by its weight. The ground lets less of the picture through. */
+@media (prefers-contrast: more) {
+  #game {
+    --sky: 72%;
+    --ridge: 94%;
+    --lower: 88%;
+  }
+  #hill,
+  #game[data-menu] :is(#hill, #veil) {
+    background: color-mix(in srgb, var(--ink) 94%, transparent);
+  }
+  #game :is(label > span, .either span, .skipped, #practice, #threads) {
+    opacity: 1;
+  }
+  #game .row:has(:disabled) > span {
+    opacity: 0.8;
+  }
+  #nataBox svg {
+    opacity: 0.55;
+  }
+  #profile .rest {
+    stroke-opacity: 1;
+  }
+  #touch button::before {
+    background: var(--ink);
+  }
+}
+/* The colours belong to the system. It takes every ground away except those that are named
+   after its own, and lays one behind type, but not behind drawings. */
 @media (forced-colors: active) {
-  #hud,
-  #speed {
-    --rim: 0px;
+  #start i,
+  #choices button::before,
+  .row::before,
+  #courses :checked + span::before {
+    background: Highlight;
   }
-  .under {
-    position: relative;
+  .either span::before {
+    background: Highlight !important;
   }
-  /* These say something with their colours. */
-  .tile,
-  #nataBox,
-  #modes :has(:checked) {
+  #start,
+  #game .meant {
+    color: HighlightText;
     forced-color-adjust: none;
   }
-  #modes :has(:checked) {
-    background: Highlight;
-    color: HighlightText;
+  .meant .either span::before {
+    background: HighlightText !important;
   }
-  #options input {
-    appearance: auto;
-    width: 1.5rem;
-    height: 1.5rem;
+  .icon,
+  #hill,
+  #game[data-menu] :is(#hill, #veil) {
+    background: Canvas;
   }
-  #options input::before {
+  #shade {
     display: none;
+  }
+  #home label:has(:focus-visible),
+  #practice:focus-visible,
+  .icon:focus-visible {
+    outline: 0.25rem solid Highlight;
+  }
+  /* The ground behind a line is higher than the line and would cover the one above. */
+  #cue,
+  #lead {
+    line-height: 1.45;
+  }
+  #lead {
+    font-size: min(6 * var(--text), 17cqw);
   }
 }

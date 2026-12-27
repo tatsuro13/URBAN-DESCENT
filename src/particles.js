@@ -44,6 +44,14 @@ const launch = [
   { ahead: [0.72, 1.04], rise: [0.4, 2.6], out: [0.3, 1.9], life: [0.25, 0.6], size: [0.005, 0.015] },
 ]
 
+// Three tints of crumbs for every treat: pastry; dough, icing and sprinkles; rice
+// dough in its three colours.
+const crumbs = {
+  nata: [[0.98, 0.7, 0.3], [0.98, 0.7, 0.3], [0.98, 0.7, 0.3]],
+  donut: [[0.93, 0.6, 0.25], [1, 0.32, 0.58], [1, 0.74, 0.86]],
+  dango: [[0.92, 0.38, 0.5], [0.96, 0.92, 0.84], [0.42, 0.56, 0.15]],
+}
+
 // Water, sparks, dust and crumbs live in one pool that the GPU moves. WebGL 2 runs the
 // same kernel through transform feedback, with a quarter of the particles.
 export function particles(renderer, scene) {
@@ -142,6 +150,7 @@ export function particles(renderer, scene) {
   const shutter = uniform(0)
   const air = uniform(new T.Color())
   const sunny = uniform(0)
+  const bits = crumbs.nata.map(() => uniform(new T.Color()))
 
   // A quad that faces the camera and stretches along its motion in the frame.
   const streak = (centre, flow, width, exposure) => {
@@ -177,7 +186,8 @@ export function particles(renderer, scene) {
       k.y.mul(mix(1, 34, haze)),
       select(isDust, k.y.mul(age.mul(1.6).add(1)), k.y),
     ).mul(live)
-    const exposure = select(isWater, shutter.mul(0.6), select(isDust, float(0), shutter.mul(2.4)))
+    // Only sparks draw long lines. A crumb stretched like one would look like a straw.
+    const exposure = select(isWater, shutter.mul(0.6), select(isDust, float(0), shutter.mul(select(k.x.equal(CRUMB), 0.7, 2.4))))
     const { position, slim } = streak(p.xyz, v.xyz.sub(drift), width, exposure)
     drops.positionNode = position
 
@@ -202,10 +212,12 @@ export function particles(renderer, scene) {
       mix(sharp.mul(0.8), soft.mul(soft).mul(0.13), veil).mul(smoothstep(0.1, 0.9, fade)),
       select(dusty, pow(soft, 1.4).mul(pow(fade, 1.3)).mul(0.13), select(flaky, sharp.mul(0.95).mul(smoothstep(0, 0.4, fade)), float(0))),
     ).mul(near)
+    // Crumbs keep some of the light that treats carry, or the night would swallow them.
+    const crumb = select(chance.lessThan(0.34), bits[0], select(chance.lessThan(0.67), bits[1], bits[2]))
     const tint = select(
       wet,
       vec3(air).mul(lit.mul(veil.oneMinus()).mul(0.5).add(0.8)),
-      vec3(air).mul(select(flaky, vec3(0.98, 0.7, 0.3), vec3(0.64, 0.56, 0.47))),
+      select(flaky, mix(vec3(air), vec3(1), 0.3).mul(crumb), vec3(air).mul(vec3(0.64, 0.56, 0.47))),
     )
     const ember = mix(vec3(1, 0.6, 0.2), vec3(1, 0.22, 0.03), old).mul(spark).mul(2.4).mul(near)
     const sparkle = lit.mul(step(0.9, fract(chance.mul(37)))).mul(sharp).mul(sunny).mul(veil.oneMinus())
@@ -263,11 +275,13 @@ export function particles(renderer, scene) {
   const ahead = new T.Vector3()
   const day = new T.Color(0xf3f7fb),
     evening = new T.Color(0xffdfc6),
+    dark = new T.Color(0x56627c),
     cellar = new T.Color(0x625a50)
   // Run and draw the pool once while the course loads. Compiling it at the
   // first splash would drop frames.
   let quiet = 0
   let frames = 0
+  let place = null
 
   let eaten = 0
   function event(name, r, index) {
@@ -284,18 +298,22 @@ export function particles(renderer, scene) {
     }
   }
 
-  function update(dt, race, camera, light, options) {
+  function update(dt, race, camera, light, options, fresh) {
     const r = race.player
     const { point, route } = race.course
     const calm = options.quality === 'low' || options.lean
     const elapsed = Math.min(dt, 0.05)
-    air.value.copy(day).lerp(evening, light.dusk).lerp(cellar, light.tunnel)
+    const { night = 0 } = light
+    air.value.copy(day).lerp(evening, light.dusk).lerp(dark, night).lerp(cellar, light.tunnel)
     air.value.multiplyScalar(1 - 0.3 * light.shade * (1 - light.tunnel))
-    sunny.value = (1 - light.tunnel) * (0.25 + 0.6 * light.dusk)
+    sunny.value = (1 - light.tunnel) * (0.25 + 0.6 * light.dusk) * (1 - 0.7 * night)
     // Streaks shorten with camera motion off, but a spark must not shrink to a dot.
     shutter.value = options.shake ? 1 / 120 : 1 / 400
-    dustyAir.visible = options.shake && !calm
-    density.value = 0.2 + 0.06 * light.dusk + 0.9 * light.tunnel + 0.8 * light.shade
+    // Specks show how fast one is. Standing still they would be dirt on the glass.
+    const flow = Math.min(1, r.v / 8),
+      specks = options.shake && !calm
+    dustyAir.visible = specks && flow > 0
+    density.value = (0.2 + 0.06 * light.dusk + 0.9 * light.tunnel + 0.8 * light.shade) * flow
     camera.getWorldDirection(ahead)
     centre.value.copy(camera.position).addScaledVector(ahead, 5)
 
@@ -305,6 +323,14 @@ export function particles(renderer, scene) {
       breeze.value.add(ahead.set(0.32, -0.05, 0.21).multiplyScalar(elapsed))
     }
     before.copy(camera.position)
+    // Another place or quality gives the pool another shader. It is built with the first
+    // picture.
+    if (race.course !== place || fresh) {
+      place = race.course
+      quiet = 0
+      cloud.visible = true
+      dustyAir.visible = specks
+    }
     if (!elapsed && frames) return
 
     spray.amount = (native ? 1 : 0.3) * (calm ? 0.4 : 1)
@@ -317,7 +343,9 @@ export function particles(renderer, scene) {
     const { a } = route(r.s)
     const foot = point(r.s + frontWheel, r.x, 0.04)
     const next = point(r.s + frontWheel + 0.8, r.x)
-    const taken = race.course.natas[eaten]
+    for (const [i, tint] of crumbs[race.course.treat.id].entries()) bits[i].value.setRGB(...tint)
+    // Another course may have fewer of them.
+    const taken = race.course.natas[eaten] ?? race.course.natas[0]
     const bite = point(taken.s, taken.x)
     bite[1] = taken.y
     const puff = point(r.s + frontWheel + 0.5, r.x, 0.05)

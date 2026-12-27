@@ -1,6 +1,5 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { formatTime } from '../src/utils.js'
 import { Descent } from '../src/descent.js'
 import { halfBar } from '../src/course.js'
 import { porto } from '../src/courses/porto.js'
@@ -23,11 +22,6 @@ const run = (race, control = line, until = finishLine) => {
     race.tick(dt, control(race.player))
   }
 }
-
-test('the stopwatch rounds to milliseconds and carries over to the next minute', () => {
-  assert.equal(formatTime(59.9997), '01:00.000')
-  assert.equal(formatTime(83.907), '01:23.907')
-})
 
 test('Porto route has continuous walls, 24 flights of stairs and eleven clear takeoffs', () => {
   assert.equal(drop, 650)
@@ -264,7 +258,7 @@ test('each puddle on the line splashes once and leaves the clock alone', () => {
   run(race)
   assert.ok(hits.length > 25 && hits.length <= puddles.length)
   assert.ok(hits.every((s, i) => i === 0 || s - hits[i - 1] > 2))
-  assert.equal(formatTime(race.time), '02:10.353')
+  assert.equal(race.time.toFixed(3), '130.353')
 })
 
 test('only a tyre on the ground and on the water splashes, then dries off', () => {

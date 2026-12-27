@@ -1,8 +1,11 @@
 import * as T from 'three/webgpu'
 import { douro } from './courses/douro.js'
-import { Kit, add, hue, lerp, strip, up } from './valley-kit.js'
-import { bed, beside, brink, edge, floorOf, foothold, rnd } from './valley-land.js'
+import { add, hue, Kit, lerp, up } from './kit.js'
+import { rnd } from './utils.js'
+import { strip } from './valley-kit.js'
+import { bed, beside, brink, edge, floorOf, foothold } from './valley-land.js'
 import { corkOak } from './valley-plants.js'
+import { aged } from './valley-trail.js'
 
 const { route, point, jumps, gapAt } = douro
 
@@ -501,7 +504,8 @@ export function rail(b, s, t, k, fine, { high = 1.02, every = 3, rope = 0xb99f72
   const p = edge(s, k, 0.05),
     q = edge(t, k, 0.05)
   if (s % every === 0) {
-    b.solid.tube([up(p, -0.35), up(p, high + 0.08)], 0.05, hue(post), fine ? 6 : 3)
+    if (fine) b.timber.tube([up(p, -0.35), up(p, high + 0.08)], 0.05, hue(0xcfc6bc, aged(s)), 7, 0.13, 0.55, s * 0.37)
+    else b.solid.tube([up(p, -0.35), up(p, high + 0.08)], 0.05, hue(post, aged(s)), 3)
     if (fine) b.solid.tube([up(p, high - 0.06), up(p, high)], 0.062, hue(cream), 6)
   }
   // Two hand ropes sag from post to post.
@@ -521,7 +525,7 @@ export function rail(b, s, t, k, fine, { high = 1.02, every = 3, rope = 0xb99f72
       b.solid.face(up(p, h - 0.03), up(q, h - 0.03), up(q, h + 0.03), up(p, h + 0.03), hue(rope))
   }
   // A kick board closes the gap to the deck.
-  b.timber.face(up(p, -0.3), up(q, -0.3), up(q, 0.13), up(p, 0.13), hue(0xc9b79d), s / 2.6, 0, t / 2.6, 0.16)
+  b.timber.face(up(p, -0.3), up(q, -0.3), up(q, 0.13), up(p, 0.13), hue(0xc9b79d, aged(s)), s / 2.6, 0, t / 2.6, 0.16)
 }
 // The plank bridge: timber towers, two main ropes and hangers over the saddle.
 const span = [670, 742]
@@ -763,7 +767,8 @@ export function boards(b, s, t, fine) {
       hue(wine),
     )
   }
-  if (!fine || !(kicker || s < 16) || s % 2) return
+  // The deck at the start has none: it lies in the opening picture, and the page writes on it.
+  if (!fine || !kicker || s % 2) return
   for (const k of [-1, 1])
     b.solid.face(
       point(s, k * 0.52, 0.018),

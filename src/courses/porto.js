@@ -27,8 +27,11 @@ const tunnels = [
 export const porto = createCourse({
   id: 'porto',
   name: 'Porto',
+  ja: 'ポルト',
+  lang: 'pt',
   note: '石段と路地を抜けてドウロ川へ',
   scene: 'ポルトの旧市街。狭い路地や石段を駆け下ります。',
+  treat: { id: 'nata', name: 'ナタ' },
   practice: [
     ['ドウロ川越え', 2378],
     ['石段と最初のジャンプ', 72],
@@ -450,8 +453,9 @@ export const porto = createCourse({
     [2600, 3.5],
   ],
   // The start ramp and stairs keep their grade. The last landing slopes into the
-  // gorge, then levels out on the quay.
+  // gorge, then levels out on the quay. Behind the line the bike rolls out on the level.
   steep(s, on) {
+    if (s > finishLine) return 0.08 * (1 - ease((s - finishLine) / 14))
     if (s < 1) return 0.12
     if (s < 14) return 0.54
     if (s < 16) return 0.47
@@ -478,6 +482,6 @@ export const porto = createCourse({
   },
 })
 export const riverJump = river
-export const { route, point, stair, wood, plaza, gapAt, bridge, tunnel, gates, puddles } = porto
+export const { route, point, stair, wood, plaza, gapAt, bridge, tunnel, gates } = porto
 export const overRiver = porto.river
-export { finishLine, tunnels }
+export { finishLine }

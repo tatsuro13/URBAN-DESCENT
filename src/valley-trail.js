@@ -1,24 +1,8 @@
 import { douro } from './courses/douro.js'
+import { clamp, noise, profile, rnd, smooth } from './utils.js'
+import { hue, lerp, up } from './kit.js'
 import { lampLight } from './valley-air.js'
-import { hue, lerp, up } from './valley-kit.js'
-import {
-  bed,
-  beside,
-  centre,
-  columns,
-  edge,
-  floorOf,
-  hills,
-  nearest,
-  noise,
-  profile,
-  rnd,
-  saddle,
-  seam,
-  step,
-  wallTop,
-} from './valley-land.js'
-import { clamp, smooth } from './utils.js'
+import { bed, beside, centre, columns, edge, floorOf, hills, nearest, saddle, seam, step, wallTop } from './valley-land.js'
 
 const { route, point, stair, steps, wood, tunnel, gapAt, curve, jumps, finishLine } = douro
 
@@ -49,7 +33,8 @@ const rocky = profile([
   [2960, 0],
 ])
 const trodden = profile([
-  [0, 0.8],
+  [0, 0],
+  [18, 0.8],
   [752, 0.8],
   [780, 0.62],
   [1200, 0.62],
@@ -76,7 +61,8 @@ const shade = [
 ]
 const soils = [0, 1, 2].map((c) => profile(shade.map(([s, hex]) => [s, hue(hex)[c]])))
 const verges = [
-  [0, 0xffe9bd],
+  [8, 0x9b8a66],
+  [26, 0xffe9bd],
   [700, 0xf2dfb4],
   [760, 0xb0ab74],
   [1210, 0xb0ab74],
@@ -120,8 +106,8 @@ function* slices(start, end, stride) {
   }
 }
 
-export function* lay(b, start, fine) {
-  for (const row of slices(start, Math.min(start + 40, 3006), fine ? 1 : 4)) {
+export function* lay(b, start, fine, end = Math.min(start + 40, 3006)) {
+  for (const row of slices(start, end, fine ? 1 : 4)) {
     const jump = gapAt(row[0])
     for (const k of [-1, 1]) {
       yield
@@ -182,12 +168,12 @@ export function* lay(b, start, fine) {
             up(foot[j], -0.2),
             up(top[j], 0.02),
             up(top[j - 1], 0.02),
-            hue(pitTint(jump.lip), 1.5),
+            hue(pitTint(jump.lip), 1.5 * pale(jump.lip)),
             u / 2.6,
             0,
             v / 2.6,
             (top[j][1] - foot[j][1]) / 2.6,
-            hue(pitTint(jump.lip), 0.9),
+            hue(pitTint(jump.lip), 0.9 * pale(jump.lip)),
           )
         }
       }
@@ -217,21 +203,25 @@ export function* lay(b, start, fine) {
           d,
           up(d, top - low - 0.05),
           up(a, top - low - 0.05),
-          hue(pitTint(jump.lip), 1.35),
+          hue(pitTint(jump.lip), 1.35 * pale(jump.lip)),
           0,
           0,
           (2 * w) / 2.6,
           (top - low) / 2.6,
-          hue(pitTint(jump.lip), 0.75),
+          hue(pitTint(jump.lip), 0.75 * pale(jump.lip)),
         )
       }
     }
   }
 }
-// Damp and mossy in the forest, pale granite on the ridge.
+// Damp and mossy in the forest, pale granite on the ridge, or from the top of the mountain
+// the first pit would look like a trench.
 const pitTint = (lip) => (lip > 1200 ? 0xffffff : lip > 700 ? 0xa3a27c : 0xe6d6bc)
+const pale = (lip) => (lip < 700 ? 1.8 : 1)
 
-const ribs = [-1, -0.8, -0.5, -0.18, 0.18, 0.5, 0.8, 1]
+export const ribs = [-1, -0.8, -0.5, -0.18, 0.18, 0.5, 0.8, 1]
+// The ramp at the top is dark with dew.
+export const aged = (s) => 0.55 + 0.45 * smooth(6, 40, s)
 export function lane(b, start, fine) {
   const end = Math.min(start + 40, finishLine + 40)
   for (const row of slices(start, end, fine ? 0.5 : 4)) {
@@ -280,7 +270,7 @@ function surface(b, row, kind) {
       ? lampLight(s, 0.85)
       : setts
         ? hue(0xe8dccb, 0.98 - 0.3 * smooth(0.55, 1, u))
-        : hue(s < 3006 ? 0xe4d6c4 : 0xb4c2d6, 0.98 - 0.28 * smooth(0.7, 1, u))
+        : hue(s < 3006 ? 0xe4d6c4 : 0xb4c2d6, (0.98 - 0.28 * smooth(0.7, 1, u)) * aged(s))
     return [c, (ribs[j] * route(s).w) / scale, s / scale]
   })
 }

@@ -1,20 +1,52 @@
 # Urban Descent
 
-A first-person downhill mountain bike game for the browser. Race from Porto's old town, or from a mountain chapel in the Douro valley, down to the river.
+A first-person downhill mountain bike game for the browser. Four rides, each with its own light: New York at night, Kyoto on an autumn evening, the Douro valley in the morning mist, and Porto's old town in the afternoon.
 
-![A rider descending a narrow stone staircase in Porto, seen from behind the handlebars](./docs/porto.jpg)
+![The start screen: NEW YORK in tall neon letters on a steel boom high above the city at night, with the course as a falling line below](./docs/newyork-title.jpg)
 
-[Watch the 25-second gameplay reel with sound effects](./docs/descent.mp4) · [Play offline](#play-offline) · [Deploy to Cloudflare](#deploy-to-cloudflare)
+[Watch the 42-second gameplay reel with sound effects](./docs/descent.mp4) · [Play offline](#play-offline) · [Deploy to Cloudflare](#deploy-to-cloudflare)
 
 ## Play offline
 
 Download [Urban-Descent.html](./Urban-Descent.html) using **Download raw file** on GitHub. Open the saved file in a browser with WebGPU or WebGL 2. The game uses WebGPU when the browser offers it and falls back to WebGL 2 otherwise. The file includes the game, artwork, and fonts, so you can play without a server or internet connection.
 
-The menus are in Japanese. Click **レース開始** (Start Race) or press **Enter** to start the time trial. Hold **↑** to pedal after the countdown.
+The menus are in Japanese. Click **レース開始** (Start Race) or press **Enter**. The camera flies from the start screen down to your handlebars while the numbers 3, 2, 1 rise out of the lane. Hold **↑** to pedal. You may press it during the countdown already.
+
+The name of the place on the start screen stands in the course itself. The white line below it is the profile of the course, from the start at the top left to the finish at the bottom right. The same line fills with light while a course loads, carries you as a yellow dot during the race, and opens into the results at the end. **Esc** leads back from the loading to the start screen.
 
 ## Courses
 
+They stand here as on the start screen, from the one that is kindest to a beginner to the one that is not.
+
+### New York
+
+![Riding under neon signs whose light is mirrored in the wet asphalt of a square at night](./docs/newyork.jpg)
+
+The 3.1 km night course drops 493 m through the layers of the city. It starts on the terraces of an Art Deco tower, crosses flat roofs between wooden water tanks, dives into brick alleys under fire escapes, follows the elevated railway, and passes a square full of neon and the subway on the way to the harbour. The jump at 976 m clears an avenue, a gap of 46 m. The last one, at 2,856 m, crosses an open drawbridge, 48 m wide.
+
+Practice starts are at 880 m (avenue), 1,554 m (elevated railway), 2,040 m (neon square) and 2,718 m (drawbridge).
+
+### Kyoto (京都)
+
+![Riding through a tunnel of vermilion shrine gates in low evening sun](./docs/kyoto.jpg)
+
+The 3.1 km course drops 557 m during one evening: golden light at a mountain shrine, sunset over the temple stage, lanterns in the blue hour by the river. In between are tunnels of vermilion gates, a bamboo grove, stone-paved lanes with wooden town houses, a lantern alley and a covered market. At 1,562 m the ramp leaves the wooden stage and flies 50 m over the maples. The last jump, at 2,976 m, crosses the river.
+
+Practice starts are at 282 m (shrine gates), 1,462 m (stage), 2,254 m (lantern alley) and 2,892 m (river).
+
+The buildings, shops and signs of New York and Kyoto are invented.
+
+### Vale do Douro
+
+![Riding along a ridge past an old white windmill above a sea of morning mist, clock and speed in view](./docs/valley-windmill.jpg)
+
+The 3.2 km course drops 694 m from a white chapel on a granite summit to a wooden pier on the river. It follows a ridge of old windmills, dives into a misty cork oak forest, jumps from terrace to terrace through golden vineyards, and squeezes through a schist village and its wine cellar. The last of its twelve jumps, at 2,790 m, clears a 52 m railway cutting while a train passes below.
+
+Practice starts are at 492 m (windmills), 1,360 m (three terrace jumps), 2,222 m (wine cellar) and 2,690 m (railway).
+
 ### Porto
+
+![A rider descending a narrow stone staircase in Porto, seen from behind the handlebars](./docs/porto.jpg)
 
 The 2.6 km course drops 650 m over 24 flights of stairs, three steel bridges, three tunnels, and eleven jumps. The final ramp at 2,430 m launches the rider across a 64 m gap above the Douro at sunset.
 
@@ -22,19 +54,11 @@ To try the last jump right away, select **区間練習 → ドウロ川越え** 
 
 The narrowest alley is 1.18 m wide. With an 86 cm handlebar, riding down the center leaves just 16 cm on either side. Use short steering inputs on the stairs. Line up early and pedal into the first jump at 110 m. You cannot steer in midair.
 
-### Vale do Douro
-
-![Flying past an old white windmill above a sea of morning mist, handlebar and speed in view](./docs/valley-windmill.jpg)
-
-The 3.2 km course drops 694 m from a white chapel on a granite summit to a wooden pier on the river. It follows a ridge of old windmills, dives into a misty cork oak forest, jumps from terrace to terrace through golden vineyards, and squeezes through a schist village and its wine cellar. The last of its twelve jumps, at 2,790 m, clears a 52 m railway cutting while a train passes below.
-
-Practice starts are at 492 m (windmills), 1,360 m (three terrace jumps), 2,222 m (wine cellar) and 2,690 m (railway).
-
 ## Modes
 
-**タイムアタック** (time trial) is a race against your best time. Each course is divided into sections with a target time. Meet a target and you win its tile. Tiles add up over several runs.
+**タイムアタック** (time trial) is a race against your best time. Each course is divided into sections with a target time. Meet a target and that part of the line turns yellow. The yellow parts add up over several runs. The start screen shows the time to beat at the end of the line: the goal for the whole course, or your best time once you have one.
 
-**ナタ集め** (nata run) fills the same courses with pastéis de nata, the custard tarts of Portugal, in boxes of six. Rows on the ground show a good line, and some hang along the arc of a jump. Eat all six to complete a box. Runs are ranked by boxes, then natas, then time.
+The second mode fills the same courses with something to eat, in boxes of six: **ナタ集め** (custard tarts) in Portugal, **ドーナツ集め** (doughnuts) in New York and **団子集め** (dango skewers) in Kyoto. Rows on the ground show a good line, and some hang along the arc of a jump. Eat all six to complete a box. Runs are ranked by boxes, then pieces, then time.
 
 Both modes keep separate records for each course and assist setting.
 
@@ -45,8 +69,9 @@ Both modes keep separate records for each course and assist setting.
 - Puddles from the last rain mirror the houses, lamps and sky. Riding through one throws up spray, but it never changes your speed or line.
 - **BAM!** marks a glancing hit on the side where a grip clipped the wall, and sparks fly from the grip. A harder hit shows **KRAK!**. You lose speed and the bike kicks away from that side.
 - **CRASH!** costs three seconds. After about a second you are back at the last gate, or at the start if you had not reached one, and the clock runs on.
-- The timing gates, 25 in Porto and 28 in the valley, compare your splits with your best run. A negative split means you are ahead. Cornering assist is on by default, and each assist setting has its own personal best.
+- The timing gates, between 24 and 28 on each course, compare your splits with your best run. A negative split means you are ahead. Cornering assist is on by default, and each assist setting has its own personal best.
 - For a close pass, ride within 14 cm of a wall at over 46.8 km/h without touching it. Each 20 m section can count once per run.
+- At the finish the clock stops, the run is saved, and the bike rolls out in front of the crowd. The results open a second later. **Enter** opens them at once.
 
 ## Controls
 
@@ -56,12 +81,12 @@ Both modes keep separate records for each course and assist setting.
 | Pedal | ↑ or W | Hold 加速 |
 | Brake | ↓, S or Space | Hold 減速 |
 | Jump | Automatic at ramps | Automatic at ramps |
-| Toggle camera motion | C | Button with the shaking frame |
-| Toggle the map, instruments and route notes | H | Settings → 走行情報を表示 |
+| Toggle camera motion | C | Settings → カメラの揺れ |
+| Toggle the instruments and route notes | H | Settings → 走行情報を表示 |
 | Pause | Esc or P | Pause button |
 | Restart | R | Pause → リトライ |
 
-The gear button opens settings. Choose **グラフィック → 軽量** for lower graphics quality, or turn off **カメラの揺れ** to reduce camera motion. The camera also starts in reduced-motion mode when your system requests it. Use the speaker button or **効果音** in settings to turn all sound effects on or off. **描画方式** in settings shows whether the game is drawing with WebGPU or WebGL 2.
+The button with the sliders opens settings, and the question mark lists the controls. Choose **グラフィック → 軽量** for lower graphics quality, or turn off **カメラの揺れ** to reduce camera motion. The camera also starts in reduced-motion mode when your system requests it. Use the speaker button or **効果音** in settings to turn all sound effects on or off. **描画方式** in settings shows whether the game is drawing with WebGPU or WebGL 2.
 
 Settings and personal bests stay in the browser. Records for the former 2.4 km course are preserved separately from the new times. The offline file and each hosted address keep separate records.
 
@@ -120,22 +145,24 @@ Open the URL printed by Vite. Add `?renderer=webgl` to the address to force the 
 
 | Command | Purpose |
 | --- | --- |
-| `npm test` | Test both courses, physics, recovery, practice, sections, natas, records, puddles, spray, camera, directions, lights, muting, and timing. |
+| `npm test` | Test all four courses, physics, recovery, practice, sections, natas, records, puddles, spray, camera, directions, lights, muting, timing, the loading, the profile line, and the typeface. |
 | `npm run build` | Generate the static site in `dist/`. |
 | `npm run preview` | Serve the latest production build locally. |
 | `npm run standalone` | Rebuild `Urban-Descent.html` after changing the game. |
 
 ## How it works
 
-- [A course](./src/course.js) is built from a [plan](./src/courses/) of turns, widths, slopes, jumps, gates and natas. Physics, scenery and map all read the same path.
+- [A course](./src/course.js) is built from a [plan](./src/courses/) of turns, widths, slopes, jumps, gates and natas. Physics, scenery and the [profile line](./src/profile.js) all read the same path.
 - [The simulation](./src/descent.js) updates the bike at 120 steps per second. The physics are tuned for gameplay.
 - [Three.js rendering](./src/render.js) draws the city and bike with the WebGPU renderer and falls back to WebGL 2. If the GPU device is lost, the game returns to the title with a new canvas.
 - [The camera optics](./src/rush.js) run as one node pipeline: a depth-based motion blur that streaks nearby walls and keeps the distant city sharp, a glow around lamps and windows, the film grade, and dithering. WebGPU smooths edges with 4× multisampling. WebGL 2 multisamples only the handlebars and applies FXAA to the road.
 - [Particles](./src/particles.js) for water, sparks and dust are moved by a compute shader, and [the emitter](./src/spray.js) decides how many each splash, scrape or landing throws. WebGL 2 runs the same code with a quarter of the particles.
 - [The puddles](./src/puddles.js) darken the paving. The optics pass then follows each reflected ray through the depth buffer to find what the water mirrors.
-- [The cockpit](./src/cockpit.js) and [camera](./src/view.js) respond to steering, speed, and landings. The [rider pose](./src/ride.js) controls weight transfer, arm extension and fork compression. [Porto](./src/oldtown.js), its [riverfront](./src/river.js) and [the valley](./src/valley.js) use batched geometry built in seeded blocks ahead of the rider.
-- [The instruments](./src/instruments.js) draw the live route from the same path used by the simulation. Route notes switch to a flight timer in midair.
-- [Web Audio](./src/audio.js) generates wind, freewheel, braking, and impact sounds. In midair the tires fall silent, and the wind continues until touchdown.
+- [The cockpit](./src/cockpit.js) and [camera](./src/view.js) respond to steering, speed, and landings. The [rider pose](./src/ride.js) controls weight transfer, arm extension and fork compression. [Porto](./src/oldtown.js) with its [riverfront](./src/river.js), [the valley](./src/valley.js), [New York](./src/newyork.js) and [Kyoto](./src/kyoto.js) use batched geometry built in seeded [blocks](./src/stage.js) ahead of the rider. The browser only loads the scenery of the course you ride.
+- [The start screen](./src/title.js) is the course itself, seen from an [opening view](./src/openings/). A photograph of that very view stands in the page until the course is built [behind the scenes](./src/backstage.js), then the live picture takes its place. The letters are [outlines](./src/outlines.js) of the interface typeface with a front, a back and sides.
+- [The loading](./src/view.js) builds the scenery in small tasks and orders all shaders side by side before the first picture, so the page never stands still and nothing is left to compile during the ride.
+- [The instruments](./src/instruments.js) show speed, clock and what comes next from the same path used by the simulation. Route notes switch to a flight timer in midair.
+- [Web Audio](./src/audio.js) generates wind, freewheel, braking, and impact sounds, and the [short sounds of a place](./src/calls.js) such as a train on the viaduct or a temple bell. In midair the tires fall silent, and the wind continues until touchdown.
 - [The game loop](./src/main.js) handles input, timing, and saved records.
 
 [Artwork and generation prompts](./ART.md) · [Third-party licenses](./public/licenses.txt) · [Test notes and limitations in Japanese](./docs/verification.md)

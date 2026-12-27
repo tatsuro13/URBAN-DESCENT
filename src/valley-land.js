@@ -1,5 +1,5 @@
 import { douro } from './courses/douro.js'
-import { clamp, smooth } from './utils.js'
+import { clamp, noise, profile, smooth } from './utils.js'
 
 const { route, point, finishLine, jumps, gapAt, curve } = douro
 
@@ -8,36 +8,9 @@ const { route, point, finishLine, jumps, gapAt, curve } = douro
 // Everything here is plain arithmetic, so the terrain, the trail and the trees
 // agree about the ground.
 export const waterLevel = -695.6
+// Where the ground begins behind the start line: from the top of the mountain one sees it all.
+export const crown = -26
 
-// Repeatable random numbers. `rnd` takes any few integers, so an object looks
-// the same however often and in whatever order its block is built.
-export function rnd(a, b = 0, c = 0) {
-  let n = Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263) + Math.imul(c | 0, 1440662683)
-  n = Math.imul(n ^ (n >>> 13), 1274126177)
-  return ((n ^ (n >>> 16)) >>> 0) / 4294967296
-}
-// Smooth gradient noise, about -1 to 1, one bump per unit.
-const slopes = Array.from({ length: 16 }, (_, i) => [
-  Math.cos((i * Math.PI) / 8),
-  Math.sin((i * Math.PI) / 8),
-])
-export function noise(x, z, seed = 0) {
-  const i = Math.floor(x),
-    j = Math.floor(z)
-  const u = x - i,
-    v = z - j
-  const p = u * u * u * (u * (u * 6 - 15) + 10),
-    q = v * v * v * (v * (v * 6 - 15) + 10)
-  const dot = (di, dj) => {
-    const g = slopes[(rnd(i + di, j + dj, seed) * 16) | 0]
-    return g[0] * (u - di) + g[1] * (v - dj)
-  }
-  const a = dot(0, 0),
-    b = dot(1, 0),
-    c = dot(0, 1),
-    d = dot(1, 1)
-  return (a + (b - a) * p + (c - a) * q + (a - b - c + d) * p * q) * 1.5
-}
 const rough = (x, z, seed = 0) =>
   noise(x, z, seed) * 0.57 +
   noise(x * 2.1, z * 2.1, seed + 1) * 0.28 +
@@ -88,18 +61,6 @@ export function nearest(x, z) {
   const p = route(s)
   return { s, n: (x - p.x) * Math.cos(p.a) + (z - p.z) * Math.sin(p.a) }
 }
-// Values given at a few places along the course, eased in between.
-export function profile(rows) {
-  return (s) => {
-    let i = 1
-    while (i < rows.length && s > rows[i][0]) i++
-    if (i === rows.length) return rows.at(-1)[1]
-    const [a, x] = rows[i - 1],
-      [b, y] = rows[i]
-    return x + (y - x) * smooth(a, b, s)
-  }
-}
-
 // How the spur falls away on both sides, by distance down the valley:
 // width of its rounded back, first slope, how far that reaches, then the slope
 // to the river.
@@ -162,19 +123,28 @@ for (let i = 1; i < bends.length - 2; i++) {
 }
 course.push(bends.at(-2))
 export const riverLine = course
+const legs = course.slice(1).map(([bx, bz, bw], i) => {
+  const [ax, az, aw] = course[i]
+  const dx = bx - ax,
+    dz = bz - az
+  return { ax, az, aw, dx, dz, dw: bw - aw, size: Math.hypot(dx, dz) ** 2 }
+})
 // Metres to the nearest shore, negative in the water. `near` tells the bank of
 // the spur from the far one.
 export function shore(x, z) {
   let best = Infinity,
     near = true
-  for (let i = 1; i < course.length; i++) {
-    const [ax, az, aw] = course[i - 1],
-      [bx, bz, bw] = course[i]
-    const dx = bx - ax,
-      dz = bz - az
-    const size = Math.hypot(dx, dz)
-    const t = clamp(((x - ax) * dx + (z - az) * dz) / (size * size), 0, 1)
-    const d = Math.hypot(x - ax - t * dx, z - az - t * dz) - (aw + (bw - aw) * t)
+  for (const { ax, az, aw, dx, dz, dw, size } of legs) {
+    const f = ((x - ax) * dx + (z - az) * dz) / size
+    const t = f < 0 ? 0 : f > 1 ? 1 : f
+    const ex = x - ax - t * dx,
+      ez = z - az - t * dz,
+      wide = aw + dw * t
+    // Asked for every point of the country. The exact root is only drawn where this
+    // stretch of the river may be the closest so far.
+    const reach = best + wide
+    if (reach <= 0 || ex * ex + ez * ez > reach * reach * 1.000001) continue
+    const d = Math.hypot(ex, ez) - wide
     if (d < best) {
       best = d
       near = dx * (z - az) - dz * (x - ax) < 0
@@ -318,8 +288,11 @@ export function ground(x, z, bank) {
 const puffs = (x, z, seed) => 1 - 1.6 * Math.abs(noise(x, z, seed))
 export function mistTop(x, z) {
   const away = Math.hypot(x, z + 260)
+  // Turned, or from the start line the billows would lie in level rows.
+  const u = 0.84 * x + 0.54 * z,
+    v = 0.84 * z - 0.54 * x
   const swell =
-    15 * noise(x / 520, z / 420, 61) + 13 * puffs(x / 190, z / 150, 63) + 5 * puffs(x / 83, z / 70, 64)
+    15 * noise(u / 520, v / 420, 61) + 13 * puffs(u / 190, v / 150, 63) + 5 * puffs(u / 83, v / 70, 64)
   const sea = -190 - 0.1 * Math.max(0, away - 420) + swell
   const cap = sample(crestY, z) + 13 + 0.3 * swell
   const near = smooth(420, 190, Math.abs(x - sample(crestX, z)))

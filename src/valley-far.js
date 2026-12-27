@@ -5,11 +5,8 @@ import {
   If,
   Loop,
   abs,
-  atan,
   attribute,
   cameraPosition,
-  cameraProjectionMatrix,
-  cameraViewMatrix,
   clamp as limit,
   cos,
   dot,
@@ -40,24 +37,25 @@ import {
   vec3,
   vec4,
 } from 'three/tsl'
-import { Batch } from './geometry.js'
+import { panorama, unrolled } from './sky.js'
+import { clamp, noise, rnd, smooth } from './utils.js'
 import { douro } from './courses/douro.js'
-import { air, depth } from './valley-air.js'
+import { air, billow, depth } from './valley-air.js'
+import { stained } from './valley-wine.js'
+import { douro as opening } from './openings/douro.js'
 import {
   beside,
   centre,
   closed,
+  crown,
   ground,
   mistTop,
   nearest,
-  noise,
   riverLine,
-  rnd,
   seam,
   shore,
   waterLevel,
 } from './valley-land.js'
-import { clamp, smooth } from './utils.js'
 
 // From the summit the river lies behind the shoulder of the spur. The distant
 // valley is therefore drawn less deep, which lifts the water and the pier into
@@ -69,7 +67,7 @@ export const settled = (at) => {
 
 // Four kinds of irregularity in one small tile: soft patches, tree crowns, fine
 // grain and a random value per cell.
-export function speckle() {
+export async function speckle(pause) {
   const size = 256,
     cells = 24
   const data = new Uint8Array(size * size * 4)
@@ -110,6 +108,7 @@ export function speckle() {
       data[k + 1] = clamp(1.05 - best * 1.25, 0, 1) * 255
       data[k + 2] = (soft(u, v, 64, 8) * 0.5 + rnd(x, y, 9) * 0.5) * 255
       data[k + 3] = tone * 255
+      if (x === 0) await pause()
     }
   const map = new T.DataTexture(data, size, size)
   map.wrapS = map.wrapT = T.RepeatWrapping
@@ -131,7 +130,7 @@ const paint = (hex) => {
 const { jumps, route, finishLine } = douro
 const walls = jumps.map(({ lip, gap }) => [lip - 20, lip + gap + 20])
 function under(x, z, y) {
-  if (Math.abs(x) > 170 || z > 0) return y
+  if (Math.abs(x) > 170 || z > -crown) return y
   const { s, n } = nearest(x, z)
   const k = n < 0 ? -1 : 1,
     away = Math.abs(n)
@@ -169,7 +168,7 @@ function covered(x, z, y, steep, bank) {
 
 // The open country in one mesh. Its grid is fine near the spur and wider
 // towards the edges, where the haze and the painted hills take over.
-function country() {
+async function country(pause) {
   const xs = [],
     zs = []
   for (let i = -78; i <= 78; i++) {
@@ -185,7 +184,8 @@ function country() {
   const index = new Uint32Array((w - 1) * (h - 1) * 6)
   const height = new Float32Array(w * h),
     banks = new Array(w * h)
-  for (let j = 0; j < h; j++)
+  for (let j = 0; j < h; j++) {
+    await pause()
     for (let i = 0; i < w; i++) {
       const x = xs[i],
         z = zs[j]
@@ -194,8 +194,10 @@ function country() {
       const bank = (banks[j * w + i] = shore(x, z))
       height[j * w + i] = ground(x, z, bank) - 420 * rim
     }
+  }
   let k = 0
-  for (let j = 0; j < h; j++)
+  for (let j = 0; j < h; j++) {
+    await pause()
     for (let i = 0; i < w; i++) {
       const o = j * w + i
       const x = xs[i],
@@ -211,7 +213,9 @@ function country() {
       const steep = Math.hypot(dx, dz)
       normals.set([-dx / size, 1 / size, -dz / size], o * 3)
       pos.set([x, under(x, z, y), z], o * 3)
-      cover.set([...covered(x, z, y, steep, banks[o]), 1], o * 4)
+      // The last number says how deep a place lies below the sea of mist.
+      const [, thick, wood] = y < -150 ? misty(x, z, banks[o], y) : [0, 0, 0]
+      cover.set([...covered(x, z, y, steep, banks[o]), clamp(thick - 60 * wood, 0, 200)], o * 4)
       if (i < w - 1 && j < h - 1) {
         // Leave out what lies under the river.
         const deep = waterLevel - 5
@@ -224,6 +228,7 @@ function country() {
         index[k++] = o + w
       }
     }
+  }
   const g = new T.BufferGeometry()
   g.setAttribute('position', new T.BufferAttribute(pos, 3))
   g.setAttribute('normal', new T.BufferAttribute(normals, 3))
@@ -315,9 +320,13 @@ function landMaterial(grain) {
     color.assign(mix(color, leaf, wooded))
     return vec4(color, wooded.mul(0.5))
   })().toVar()
-  material.colorNode = vec4(shape.rgb, 1)
+  // Below the sea of mist the ground is lost in it, wherever the sheet above is thin.
+  const sunk = exp(land.w.mul(-0.05)).oneMinus().mul(air.sea).toVar()
+  material.colorNode = vec4(shape.rgb.mul(sunk.oneMinus()), 1)
   // Light that slopes throw back at each other.
-  material.emissiveNode = shape.rgb.mul(vec3(0.3, 0.24, 0.17)).mul(air.early.oneMinus().mul(0.6).add(0.2))
+  const thrown = shape.rgb.mul(vec3(0.3, 0.24, 0.17)).mul(air.early.oneMinus().mul(0.6).add(0.2))
+  const toward = pow(max(dot(normalize(positionWorld.sub(cameraPosition)), air.sun), 0), 4)
+  material.emissiveNode = mix(thrown, billow(0.75, toward), sunk)
   return material
 }
 
@@ -335,32 +344,25 @@ const skyAt = (bay, at, dir) => {
   const day = blue.add(wisps.mul(1.3)).add(vec3(1, 0.93, 0.8).mul(glow))
   return mix(morning, day, smoothstep(-0.17, -0.13, height).mul(air.early.oneMinus()))
 }
-const unrolled = (d) =>
-  vec2(
-    atan(d.x, d.z.negate()).sub(0.06).div(5.38).add(0.5),
-    d.y
-      .div(max(length(d.xz), 0.001))
-      .mul(260)
-      .add(261)
-      .div(474),
-  )
 
 // A small chart of the country around the river: its colour in daylight and in
 // alpha its height above the water. The mirror image in the water is read from
 // it, so the hills stand on their heads wherever the rider looks from.
 const chartArea = { x: -2500, z: -4300, w: 5000, h: 3400 }
 const steepest = 640
-function chart(survey) {
+async function chart(survey, pause) {
   const w = 320,
     h = 256
   const data = new Uint8Array(w * h * 4)
   const sun = [0.482, 0.719, -0.499]
   const cell = [chartArea.w / w, chartArea.h / h]
   const spots = []
-  for (let j = 0; j < h; j++)
-    for (let i = 0; i < w; i++)
-      spots.push(survey(chartArea.x + (i + 0.5) * cell[0], chartArea.z + (j + 0.5) * cell[1]))
-  for (let j = 0; j < h; j++)
+  for (let j = 0; j < h; j++) {
+    for (let i = 0; i < w; i++) spots.push(survey(chartArea.x + (i + 0.5) * cell[0], chartArea.z + (j + 0.5) * cell[1]))
+    await pause()
+  }
+  for (let j = 0; j < h; j++) {
+    await pause()
     for (let i = 0; i < w; i++) {
       const o = j * w + i
       const tall = (a, b) => spots[clamp(b, 0, h - 1) * w + clamp(a, 0, w - 1)][0]
@@ -372,6 +374,7 @@ function chart(survey) {
       for (let c = 0; c < 3; c++) data[o * 4 + c] = Math.sqrt(Math.min(1, tone[c] * light)) * 255
       data[o * 4 + 3] = Math.sqrt(clamp((y - waterLevel) / steepest, 0, 1)) * 255
     }
+  }
   const map = new T.DataTexture(data, w, h)
   map.magFilter = map.minFilter = T.LinearFilter
   map.needsUpdate = true
@@ -525,9 +528,52 @@ function river() {
   return g
 }
 
+// The name of the valley stands where the river would keep the mist open, once for the wide
+// picture and once for the upright one. `side` and `ahead` tell where a place lies as seen
+// from the middle of its foot. The mist closes around the letters at `level`, give or take
+// a `swell`, and has no straight edge anywhere. Before a word that stands askew it reaches
+// `front` times as far, or a gap would open up to the mist below the ridge.
+const names = [
+  [opening.wide, -270, 20, 420, 170, 2],
+  [opening.tall, -236, 9, 430, 70, 1],
+].map(([{ words }, level, swell, from, to, front]) => {
+  const [, [x0, , z0], turn, high] = words.at(-1)
+  const side = (x, z) => (x - x0) * Math.cos(turn) - (z - z0) * Math.sin(turn),
+    ahead = (x, z) => (x - x0) * Math.sin(turn) + (z - z0) * Math.cos(turn)
+  const bed = (x, z) => {
+    const d = ahead(x, z)
+    const away = Math.hypot(Math.max(0, Math.abs(side(x, z)) - 2.7 * high), d > 0 ? d / front : d)
+    return smooth(from, to, away * (1 + 0.55 * noise(x / 160, z / 160, 66)))
+  }
+  // What is not in front of the letters, which are a third as thick as high.
+  const behind = (x, z) => ahead(x, z) < 0.15 * high + 70
+  return { level, swell, behind, bed }
+})
+
+// The top of the mist at a place, how thick it lies on the ground, less than nothing where
+// there is none, and whether that is the forest.
+function misty(x, z, bank, floor) {
+  let top = mistTop(x, z),
+    filled = 0
+  for (const { level, swell, bed } of names) {
+    const share = bed(x, z)
+    if (!share) continue
+    top += (level + swell * noise(x / 210, z / 170, 65) - top) * share
+    filled = Math.max(filled, share)
+  }
+  // Open over the water, closed again where river and hills leave the map, and where the
+  // name of the valley stands in it.
+  const edge = Math.max(smooth(1900, 2900, Math.abs(x)), smooth(-3500, -4000, z), filled)
+  const clear = Math.max(smooth(-1500, -1080, z) * smooth(40, 420, bank.near ? bank.d : 0), edge)
+  if (clear <= 0) return [top, -30, 0]
+  const among = smooth(-600, -650, z) * smooth(-1190, -1130, z)
+  const wood = among && Math.abs(x) < 400 ? among * smooth(100, 58, Math.abs(nearest(x, z).n)) : 0
+  return [top, (top - floor) * clear - 26 * (1 - clear), wood]
+}
+
 // The sea of mist, one soft sheet over the ground. It is thin where the hills
 // rise towards it, so its shores fade instead of cutting into the slopes.
-function mist(grain) {
+async function mist(grain, pause, hidden) {
   const xs = [],
     zs = []
   for (let i = -44; i <= 44; i++) {
@@ -537,82 +583,134 @@ function mist(grain) {
   for (let z = 740; z > -4880; z -= z > -1500 ? 26 : 130) zs.push(z)
   const pos = [],
     depth = [],
+    woods = [],
     index = []
+  // The mist behind the glass letters is drawn before them, so that it shows through. They
+  // stand elsewhere in an upright picture.
+  const beyond = names.map(() => []),
+    before = names.map(() => [])
   const w = xs.length
-  for (const [j, z] of zs.entries())
+  for (const [j, z] of zs.entries()) {
+    await pause()
     for (const [i, x] of xs.entries()) {
-      const y = mistTop(x, z)
       const bank = shore(x, z)
-      // Open over the water, closed again where river and hills leave the map.
-      const edge = Math.max(smooth(1900, 2900, Math.abs(x)), smooth(-3500, -4000, z))
-      const clear = Math.max(smooth(-1500, -1080, z) * smooth(40, 420, bank.near ? bank.d : 0), edge)
+      const [y, thick, wood] = misty(x, z, bank, ground(x, z, bank))
       pos.push(x, y, z)
-      // It keeps off the forest, or it would draw a sharp line across the crowns.
-      // The mist between the trees is part of the air.
-      const among = smooth(-600, -650, z) * smooth(-1190, -1130, z)
-      const wood = among && Math.abs(x) < 400 ? among * smooth(100, 58, Math.abs(nearest(x, z).n)) : 0
-      depth.push(clear > 0 ? (y - ground(x, z, bank)) * clear - 26 * (1 - clear) - 60 * wood : -30)
+      depth.push(thick)
+      woods.push(wood)
       if (i && j) {
         const o = j * w + i
-        if (Math.max(depth[o], depth[o - 1], depth[o - w], depth[o - w - 1]) > -24)
-          index.push(o - w - 1, o - w, o - 1, o - w, o, o - 1)
+        if (Math.max(depth[o], depth[o - 1], depth[o - w], depth[o - w - 1]) <= -24) continue
+        const quad = [o - w - 1, o - w, o - 1, o - w, o, o - 1]
+        for (const [k, { behind }] of names.entries()) (behind(x, z) ? beyond : before)[k].push(quad)
       }
     }
+  }
+  // The far billows first, or they would be drawn over the ones that hide them.
+  for (const [k, list] of before.entries()) index.push(list.reverse(), beyond[k].reverse())
   const g = new T.BufferGeometry()
   g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
   g.setAttribute('depth', new T.Float32BufferAttribute(depth, 1))
-  g.setIndex(index)
-  const material = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide })
+  g.setAttribute('wood', new T.Float32BufferAttribute(woods, 1))
+  g.setIndex(index.flat(2))
+  const material = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false })
   material.positionNode = settled(positionLocal)
   g.computeVertexNormals()
-  const thick = varying(attribute('depth', 'float'))
+  // It opens above the forest before the rider gets there, or it would draw a sharp line
+  // across the crowns. The mist between the trees is part of the air.
+  const open = attribute('wood', 'float').mul(air.wood).mul(60)
+  const thick = varying(attribute('depth', 'float').sub(open))
   const swell = varying(normalLocal)
+  const stain = stained(hidden)
   const at = positionWorld.xz.add(vec2(air.clock.mul(1.1), air.clock.mul(-0.5)))
   const shape = Fn(() => {
     const soft = texture(grain, at.div(980))
       .r.mul(0.6)
       .add(texture(grain, at.div(300).add(0.37)).r.mul(0.4))
       .toVar()
-    // The low sun lights one side of every billow and glows through its crest.
     const up = normalize(swell.mul(vec3(1.7, 1, 1.7)))
     const lit = dot(up, air.sun).mul(0.95).add(0.3).add(soft.sub(0.5).mul(0.5))
     const ray = positionWorld.sub(cameraPosition)
     const away = length(ray)
     const toward = pow(max(dot(ray.div(away), air.sun), 0), 4)
-    const crest = mix(vec3(0.98, 0.74, 0.6), vec3(1.1, 0.8, 0.46), toward)
-    const color = mix(vec3(0.42, 0.4, 0.52), crest, smoothstep(0.02, 0.95, lit))
+    const color = billow(smoothstep(0.02, 0.95, lit), toward).toVar()
+    color.mulAssign(mix(vec3(1), vec3(0.86, 0.2, 0.17), stain(positionWorld).mul(0.65)))
     const cover = smoothstep(-0.2, 1.1, thick.div(26).add(soft.sub(0.5).mul(1.7)))
     return vec4(color, cover.mul(smoothstep(10, 95, away)).mul(air.sea))
   })().toVar()
   material.colorNode = vec4(shape.rgb, 1)
   material.opacityNode = shape.a
   material.mrtNode = mrt({ mask: vec4(0, 0, 0, shape.a) })
-  const mesh = new T.Mesh(g, material)
-  mesh.frustumCulled = false
-  mesh.renderOrder = 2
-  return mesh
+  // One group for the wide picture and one for the upright one.
+  const sea = new T.Group()
+  let from = 0
+  for (const [i, list] of index.entries()) {
+    const count = list.length * 6
+    const part = i ? g.clone() : g
+    part.setDrawRange(from, count)
+    from += count
+    const mesh = new T.Mesh(part, material)
+    mesh.frustumCulled = false
+    mesh.renderOrder = i % 2 ? -1 : 2
+    if (i % 2 === 0) sea.add(new T.Group())
+    sea.children.at(-1).add(mesh)
+  }
+  return sea
 }
 
-export function openCountry(stage, bay, grain) {
-  const { form, survey } = country()
+export async function openCountry(stage, bay, grain, pause, hidden) {
+  const { form, survey } = await country(pause)
   const land = new T.Mesh(form, landMaterial(grain))
   land.frustumCulled = false
   // From afar the river reads its mirror image from the chart. On the pier the
   // scene is drawn once more from below the water, with boats, posts and all.
-  const relief = chart(survey)
+  const relief = await chart(survey, pause)
   const mirror = reflector({ resolutionScale: 0.5, bounces: false })
+  hidden.push(relief, mirror)
   mirror.target.rotateX(-Math.PI / 2)
   mirror.target.position.y = waterLevel
   // Lamps, drops and natas also write to the mask of the optics pass. The mirror
   // image has none, so they stay out of it.
   const { reflector: glass } = mirror
   const draw = glass.updateBefore
-  glass.updateBefore = (frame) => {
+  const without = (scene, work) => {
     const hidden = []
-    frame.scene.traverseVisible((o) => o.material?.mrtNode && hidden.push(o))
+    scene.traverseVisible((o) => o.material?.mrtNode && hidden.push(o))
     for (const o of hidden) o.visible = false
-    draw.call(glass, frame)
+    const result = work()
     for (const o of hidden) o.visible = true
+    return result
+  }
+  // Only the full quality looks into the mirror.
+  const looks = ({ quality, lean }) => quality !== 'low' && !lean
+  let held = false
+  glass.updateBefore = (frame) => !held && without(frame.scene, () => draw.call(glass, frame))
+  // The mirror image needs shaders of its own for everything on the banks. They are
+  // built side by side from where the rider stands, before the first picture asks
+  // for them one after the other. Until the call that is returned, nothing is drawn
+  // into the mirror: it would not find any shadows yet.
+  const prepare = async (renderer, scene, camera, options, report) => {
+    if (!looks(options)) return
+    const eye = glass.getVirtualCamera(camera)
+    eye.position.copy(camera.position)
+    eye.quaternion.copy(camera.quaternion)
+    eye.projectionMatrix.copy(camera.projectionMatrix)
+    const target = glass.getRenderTarget(eye),
+      { x, y } = renderer.getDrawingBufferSize(new T.Vector2())
+    target.setSize(Math.round(x * glass.resolutionScale), Math.round(y * glass.resolutionScale))
+    const before = [renderer.getRenderTarget(), renderer.getMRT()]
+    renderer.setRenderTarget(target)
+    renderer.setMRT(null)
+    held = true
+    close.visible = false
+    const built = without(scene, () =>
+      renderer.compileAsync(scene, eye, null, ({ loaded, total }) => report(loaded / total)),
+    )
+    close.visible = true
+    await built
+    renderer.setRenderTarget(before[0])
+    renderer.setMRT(before[1])
+    return () => (held = false)
   }
   const distant = riverMaterial(bay, grain, relief),
     close = riverMaterial(bay, grain, relief, mirror)
@@ -620,54 +718,47 @@ export function openCountry(stage, bay, grain) {
   water.frustumCulled = false
   stage.add(land, water, mirror.target)
 
-  // The painted sky, unrolled exactly as the reflections expect it.
-  // Behind the rider its two ends go on mirrored until they meet.
-  const dome = new Batch()
-  const all = (2 * Math.PI) / 5.38
-  const fold = (u) => (u < 0 ? -u : u > 1 ? 2 - u : u)
-  for (let j = 0; j < 188; j++) {
-    const at = (u, height) => [
-      260 * Math.sin((u - 0.5) * 5.38 + 0.06),
-      height,
-      -260 * Math.cos((u - 0.5) * 5.38 + 0.06),
-    ]
-    const a = 0.5 + all * (j / 188 - 0.5),
-      b = 0.5 + all * ((j + 1) / 188 - 0.5)
-    const u = fold(a),
-      v = fold(b)
-    dome.quad(at(a, 213), at(b, 213), [0, 360, 0], [0, 360, 0], 0xffffff, u, 1, v, 1)
-    dome.quad(at(a, -261), at(b, -261), [0, -360, 0], [0, -360, 0], 0xada592, u, 0, v, 0)
-    dome.quad(at(a, -261), at(b, -261), at(b, 213), at(a, 213), 0xffffff, u, 0, v, 1)
-  }
-  const material = new T.MeshBasicNodeMaterial({
-    map: bay,
-    side: T.DoubleSide,
-    depthWrite: false,
-    fog: false,
-  })
-  // It goes with whoever looks at it, the mirror in the river included, and lies
-  // at the very back, where the surface of the water cannot cut it off.
-  material.positionNode = positionLocal.add(cameraPosition)
-  const clip = cameraProjectionMatrix.mul(cameraViewMatrix).mul(vec4(positionLocal, 1))
-  material.vertexNode = vec4(clip.xy, clip.w.mul(0.99999), clip.w)
+  const material = panorama(stage, bay)
   material.colorNode = Fn(() => {
     const ray = positionWorld.sub(cameraPosition)
     const dir = normalize(ray)
-    const sky = skyAt(bay, uv(), dir).mul(attribute('color', 'vec3'))
+    const sky = skyAt(bay, uv(), dir).mul(attribute('color', 'vec3')).toVar()
+    // The painted hills lie in the same haze as the ones in front of them.
+    const hill = smoothstep(0.4, 0.14, dot(sky, vec3(0.3, 0.6, 0.1))).mul(smoothstep(0.03, -0.05, dir.y))
+    const haze = mix(air.cool, air.warm, pow(max(dot(dir, air.sun), 0), 5).mul(0.85).add(0.15))
+    sky.assign(mix(sky, haze, hill.mul(air.early).mul(0.7)))
+    // Above the first light the night has not quite gone: first comes rose, then a deep blue,
+    // on which the white type of the page can be read.
+    const high = dir.y.add(air.night)
+    sky.mulAssign(mix(vec3(1), vec3(0.84, 0.6, 0.78), smoothstep(-0.05, 0.06, high).mul(air.early)))
+    sky.mulAssign(mix(vec3(1), vec3(0.36, 0.52, 0.84), smoothstep(0, 0.18, high).mul(air.early)))
+    // Thin clouds very high up, drawn out by the wind. The sun reaches them first.
+    const layer = dir.xz.div(max(dir.y.add(0.04), 0.02))
+    const drawn = vec2(layer.dot(vec2(0.95, -0.31)), layer.dot(vec2(0.31, 0.95))).toVar()
+    const veil = texture(grain, drawn.mul(vec2(0.031, 0.1)).add(vec2(0.13, 0.4))).r
+      .mul(0.55)
+      .add(texture(grain, drawn.mul(vec2(0.083, 0.29)).add(0.3)).r.mul(0.3))
+      .add(texture(grain, drawn.mul(vec2(0.21, 0.8))).r.mul(0.15))
+    const gold = pow(max(dot(dir, vec3(0.7, 0, -0.72)), 0), 6)
+    const thin = smoothstep(0.47, 0.72, veil).mul(smoothstep(0.02, 0.11, dir.y)).mul(smoothstep(0.8, 0.3, dir.y))
+    sky.assign(mix(sky, mix(vec3(0.8, 0.36, 0.38), vec3(1.1, 0.62, 0.4), gold), thin.mul(0.34).mul(air.early)))
     // The mist hides the sky as well, least of all straight above.
     const deep = depth(ray.mul(16), length(ray).mul(16)).toVar()
     const glow = pow(max(dot(dir, air.sun), 0), 7)
     return vec4(mix(air.veil.mul(glow.mul(0.45).add(1)), sky, exp(deep.mul(deep).negate())), 1)
   })()
-  const horizon = dome.mesh(material, stage, false, false)
-  horizon.renderOrder = -100
-  horizon.frustumCulled = false
-  const sea = mist(grain)
+  await pause()
+  const sea = await mist(grain, pause, hidden)
   stage.add(sea)
 
-  const update = (camera, distance, { quality, lean }) => {
-    water.material = distance > 2700 && quality !== 'low' && !lean ? close : distant
-    sea.visible = air.sea.value > 0.01 && camera.position.y > -260
+  const mirrored = new T.Mesh(water.geometry, close)
+  const update = (camera, distance, options) => {
+    mirrored.visible = looks(options)
+    water.material = distance > 2700 && mirrored.visible ? close : distant
+    sea.visible = air.sea.value > 0.01
+    sea.children.forEach((group, i) => (group.visible = i === (camera.aspect < 1 ? 1 : 0)))
+    air.night.value = camera.aspect < 1 ? 0.035 : 0
+    air.wood.value = smooth(250, 430, distance)
   }
-  return { update, mirrored: new T.Mesh(water.geometry, close) }
+  return { update, prepare, mirrored }
 }

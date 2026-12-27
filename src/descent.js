@@ -5,6 +5,9 @@ import { clamp } from './utils.js'
 const gaze = (course, s, pitch) =>
   -0.205 + course.pitchAt(s + 1.6, 4) * 0.64 + clamp(pitch, -0.54, 0.115) * 0.28
 
+// Seconds from the line until the bike stands. At 135 km/h that takes 32 m of the run-out.
+const rollOut = 1.7
+
 export class Descent {
   constructor(emit = () => {}, assist = true, start = 0, { course = porto, natas = false } = {}) {
     const { gates, sections } = course
@@ -14,6 +17,8 @@ export class Descent {
     this.emit = emit
     this.assist = assist
     this.time = this.maxSpeed = this.jumps = this.falls = this.longestAir = 0
+    // Seconds since the line, where the clock of the race stands.
+    this.after = 0
     this.passedClose = new Set()
     this.splits = []
     // Times per section. One that was joined halfway has no time of its own.
@@ -25,6 +30,10 @@ export class Descent {
   }
   get closeCalls() {
     return this.passedClose.size
+  }
+  // Over the line, and the bike has come to a stop.
+  get still() {
+    return this.player.finish > 0 && !this.player.v
   }
   restartAt(s) {
     const { route, pitchAt, entry } = this.course
@@ -111,7 +120,10 @@ export class Descent {
   }
   tick(dt, input) {
     const r = this.player
-    if (this.failure || r.finish) return
+    if (this.failure || this.still) return
+    // Behind the line the rider does nothing but brake, and nothing counts any more.
+    const over = r.finish > 0
+    if (over) input = { brake: true }
     const { finishLine, gates, puddles, route, curve, pitchAt, gradient, stair, plaza, tunnel, gapAt } = this.course
     const { s, x, v } = r
     const pos = route(s)
@@ -142,6 +154,7 @@ export class Descent {
     const accel = (9.81 * slope) / Math.hypot(slope, 1) + power - rolling - braking * 15.5
     const drag = this.course.drag(s)
     r.v = clamp(v + dt * ((ground ? accel : 0) - drag * v * v), 0, limit)
+    if (over) r.v = Math.max(0, v - (dt * this.pace) / rollOut)
     if (ground && slope < -0.02 && r.v < 0.15 && !r.brake) return this.fail('飛距離不足')
     // Resolve the rider's actual yaw relative to the course tangent. A tight
     // bend consumes available grip. Airborne steering cannot change the path.
@@ -227,7 +240,7 @@ export class Descent {
       r.x = side * maxX
       r.strikeSide = side
       if (r.flight) return this.fail('着地コースを外れました')
-      if (speed > (this.assist ? 4.35 : 3.9)) return this.fail('壁に衝突')
+      if (!over && speed > (this.assist ? 4.35 : 3.9)) return this.fail('壁に衝突')
       // Treat sustained rubbing as one impact and a continuous drag force.
       const fresh = this.time - this.lastStrike > 0.6
       r.angle = -side * Math.min(0.085, 0.023 + speed * 0.012)
@@ -242,6 +255,7 @@ export class Descent {
       r.clearance < 0.14 &&
       r.v > 13 &&
       !r.flight &&
+      !over &&
       this.time - this.lastStrike > 0.5 &&
       this.time - this.lastSkim > 0.78
     ) {
@@ -256,6 +270,10 @@ export class Descent {
       !r.flight && puddles.find((p) => ((tyre - p.s) / p.length) ** 2 + ((r.x - p.x) / p.width) ** 2 < 1)
     if (pool && r.wet < 1) this.emit('splash', pool.x < r.x ? -1 : 1)
     r.wet = pool ? 1 : r.wet * Math.exp(-dt * 2.4)
+    if (over) {
+      this.after += dt
+      return
+    }
     if (this.basket) this.eat(r)
     this.time += dt
     this.maxSpeed = Math.max(this.maxSpeed, r.v)
@@ -268,7 +286,9 @@ export class Descent {
     if (r.s >= finishLine) {
       r.finish = this.time -= (dt * (r.s - finishLine)) / ds
       r.s = finishLine
+      this.pace = r.v
       this.finishSection()
+      this.emit('finish')
     }
   }
 }

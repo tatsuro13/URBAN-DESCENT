@@ -26,8 +26,11 @@ const tunnels = [[2230, 2312]]
 export const douro = createCourse({
   id: 'douro',
   name: 'Vale do Douro',
+  ja: 'ドウロ渓谷',
+  lang: 'pt',
   note: '山頂の礼拝堂から川の桟橋へ',
   scene: 'ドウロ渓谷。山頂から林とぶどう畑を抜け、川まで駆け下ります。',
+  treat: { id: 'nata', name: 'ナタ' },
   practice: [
     ['鉄道越え', 2690],
     ['風車の尾根', 492],
@@ -335,6 +338,8 @@ export const douro = createCourse({
     const mist = smooth(560, 860, s) * (1 - smooth(1100, 1250, s))
     const open = on.bridge(s) || on.river(s) || on.plaza(s) || s < 752 || (s >= 1232 && s < 2040) || s >= 2510
     const shade = open ? 0 : s < 1232 ? 0.55 : 1 - smooth(0.64, 1.65, w)
-    return { tunnel, dusk, shade, mist }
+    // The water of the tank lies so low that the walls beside the lane count as hanging.
+    const hang = s > 1990 && s < 2016 ? 3.4 : undefined
+    return { tunnel, dusk, shade, mist, hang }
   },
 })

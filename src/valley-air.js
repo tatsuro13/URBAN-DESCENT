@@ -16,6 +16,7 @@ import {
   select,
   smoothstep,
   uniform,
+  vec3,
   vec4,
 } from 'three/tsl'
 import { douro } from './courses/douro.js'
@@ -39,14 +40,30 @@ export const air = {
   inside: uniform(0),
   // Above the mist the distant valley is drawn less deep, see `settled`.
   squash: uniform(1),
-  // First light at the top, 0 once the day has come.
+  // First light at the top, 0 once the day has come. On upright screens, which show little
+  // sky, the night above it reaches further down.
   early: uniform(1),
+  night: uniform(0),
   // How much of the sea of mist is seen from above.
   sea: uniform(1),
+  // How far it has opened above the forest.
+  wood: uniform(0),
   // The mood of the painted sky, trees and vines, which carry their own light.
   tint: new T.Color(1, 1, 1),
+  // The name of the valley: where the middle of its foot stands, cosine and sine of its
+  // turn, how high it is, and whether it is there.
+  name: uniform(new T.Vector3()),
+  turn: uniform(new T.Vector2(1, 0)),
+  high: uniform(1),
+  // Whether its glass is filled to the brim.
+  brim: uniform(0),
+  shown: uniform(0),
 }
 air.tintNode = uniform(air.tint)
+// The colour of the sea of mist: the low sun lights one side of every billow and glows
+// through its crest.
+export const billow = (lit, toward) =>
+  mix(vec3(0.42, 0.4, 0.52), mix(vec3(0.98, 0.74, 0.6), vec3(1.1, 0.8, 0.46), toward), lit)
 
 // The bank of mist that holds the forest. It lies on the falling back of the
 // spur between the saddle and the first terraces and gets thinner at both ends.
@@ -70,10 +87,15 @@ const above = (at) => at.y.add(161).sub(at.z.add(654).mul(0.255))
 export const depth = Fn(([ray, away]) => {
   const from = above(cameraPosition),
     to = above(cameraPosition.add(ray))
-  // The part of the line below the top, as shares of its length.
+  // The bank is as wide as the back of the spur, and wider when the rider dips in.
+  const within = smoothstep(570, 650, cameraPosition.z.negate()).toVar()
+  const flank = mix(255, 390, within)
+  // The part of the line below the top and between the flanks, as shares of its length.
   const cross = from.div(from.sub(to).add(select(abs(from.sub(to)).lessThan(0.001), 0.002, 0)))
+  const out = select(ray.x.greaterThan(0), flank, flank.negate()).sub(cameraPosition.x)
+  const leaves = max(out.div(select(abs(ray.x).lessThan(0.01), 0.01, ray.x)), 0)
   const start = select(from.greaterThan(0), select(to.greaterThan(0), 1, cross), 0),
-    end = select(to.greaterThan(0), select(from.greaterThan(0), 1, cross), 1)
+    end = max(min(select(to.greaterThan(0), select(from.greaterThan(0), 1, cross), 1), leaves), start)
   const near = cameraPosition.z.negate().sub(ray.z.mul(start)),
     far = cameraPosition.z.negate().sub(ray.z.mul(end))
   const run = far.sub(near)
@@ -81,13 +103,17 @@ export const depth = Fn(([ray, away]) => {
   const mean = sum(select(level, near.add(0.6), far))
     .sub(sum(near))
     .div(select(level, 0.6, run))
-  // It is as wide as the back of the spur.
-  const aside = abs(cameraPosition.x.add(ray.x.mul(start.add(end).mul(0.5))))
-  const forest = mean
-    .mul(end.sub(start))
-    .mul(away)
-    .mul(bank.density)
-    .mul(smoothstep(330, 170, aside))
+  // The flanks are soft. What counts is where the line crosses the bank itself. From the
+  // ridge the eye looks along its top, which would show as an edge as straight as a ruler
+  // across the open sea. So that is a soft one as well until the rider dips in.
+  const inside = (d) => limit(d, bank.from, bank.to + bank.fade)
+  const middle = inside(near).add(inside(far)).mul(0.5).add(cameraPosition.z).div(select(level, 1, ray.z.negate()))
+  const there = select(level, start.add(end).mul(0.5), middle).toVar()
+  const aside = abs(cameraPosition.x.add(ray.x.mul(there)))
+  const wide = smoothstep(flank, mix(125, 200, within), aside)
+  const soft = mix(smoothstep(0, -22, mix(from, to, there)), 1, within)
+  // Nothing shines through a depth of 2.4. More of it would only give the flanks a hard edge.
+  const forest = min(mean.mul(end.sub(start)).mul(away).mul(bank.density).mul(soft), 2.4).mul(wide)
   // On the ridge the sea of mist begins just below the lane.
   const high = cameraPosition.y.add(186),
     low = high.add(ray.y)
@@ -133,6 +159,14 @@ export function lampLight(s, k = 1) {
   return [f + door, f * 0.8 + door * 0.94, f * 0.56 + door * 0.84]
 }
 
+// Where the sun stands, over the painted one: its direction for a height in degrees.
+export const east = 0.77
+const sunAt = (degrees) => {
+  const lift = (degrees * Math.PI) / 180
+  return [Math.sin(east) * Math.cos(lift), Math.sin(lift), -Math.cos(east) * Math.cos(lift)]
+}
+export const dawnlight = new T.Vector3(...sunAt(17))
+
 const set = (color, rgb) => color.setRGB(...rgb)
 const ember = new T.Color(1, 0.84, 0.62)
 const blend = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t)
@@ -141,8 +175,8 @@ const dawn = {
   sun: [1, 0.6, 0.28],
   sky: [0.56, 0.68, 1],
   ground: [0.92, 0.62, 0.4],
-  cool: [0.13, 0.2, 0.37],
-  warm: [0.62, 0.3, 0.16],
+  cool: [0.31, 0.31, 0.45],
+  warm: [1, 0.6, 0.3],
   tint: [1, 0.86, 0.72],
 }
 const day = {
@@ -165,10 +199,8 @@ export function weather({ sun, sunlight, bounce, lamp }, { tunnel, dusk, shade, 
   const early = clamp(dusk / 0.62, 0, 1)
   const hidden = 0.86 * mist
   const pick = (key) => blend(day[key], dawn[key], early)
-  // The sun climbs from 17 to 46 degrees and stays over the painted one.
-  const lift = ((46 - 29 * early) * Math.PI) / 180,
-    side = 0.77
-  sunlight.set(Math.sin(side) * Math.cos(lift), Math.sin(lift), -Math.cos(side) * Math.cos(lift))
+  // The sun climbs from 17 to 46 degrees.
+  sunlight.set(...sunAt(46 - 29 * early))
   air.sun.value.copy(sunlight)
   sunlight.multiplyScalar(58)
   // The mirror in the river shares the shadows of the frame.
@@ -188,9 +220,9 @@ export function weather({ sun, sunlight, bounce, lamp }, { tunnel, dusk, shade, 
   air.inside.value = tunnel
   air.clock.value = clock
   air.shine.value = (1 - tunnel) * (1 - hidden)
-  air.thin.value = 0.00013 + 0.00007 * early
+  air.thin.value = 0.00013 + 0.00011 * early
   air.early.value = early
-  air.sea.value = 1 - smooth(0.42, 0.9, mist) * (1 - tunnel)
+  air.sea.value = height < -260 ? 0 : 1 - smooth(0.42, 0.9, mist) * (1 - tunnel)
   set(air.cool.value, pick('cool'))
   set(air.warm.value, pick('warm'))
   air.thick.value = 0.027 * tunnel

@@ -1,634 +1,507 @@
-import { instruments } from './instruments.js'
-import { coursePicker, icon, portuguese, text, tile } from './menu.js'
+import { backstage } from './backstage.js'
+import { controls } from './controls.js'
 import { courses } from './courses/index.js'
-import { bestOf, saveRun } from './records.js'
 import { Descent } from './descent.js'
-import { formatTime, forceWebGL } from './utils.js'
+import { bestOf, saveRun } from './records.js'
+import { screens } from './screens.js'
 import { Sound } from './audio.js'
+import { clamp, forceWebGL } from './utils.js'
 
-const $ = (id) => document.getElementById(id)
-const panel = $('panel'),
-  game = $('game')
+// The run of the game. What is on the screen besides the picture is up to
+// `screens.js`, setting up a place to `backstage.js`.
+const canvas = () => document.getElementById('world')
 const sound = new Sound()
-let drawInstruments
-const motion = matchMedia('(prefers-reduced-motion: reduce)')
+const calm = matchMedia('(prefers-reduced-motion: reduce)')
+const thumbs = matchMedia('(pointer: coarse)')
 const settings = {
-  course: 'porto',
+  course: 'newyork',
   natas: false,
   assist: true,
   showHud: true,
   quality: 'auto',
-  shake: !motion.matches,
+  shake: !calm.matches,
   volume: true,
 }
+// These are choices. Whatever else is saved beside them are records.
+const choices = Object.keys(settings)
 try {
   Object.assign(settings, JSON.parse(localStorage.getItem('ud-settings-1') || '{}'))
   delete settings.music
 } catch {}
-if (!courses.some(({ id }) => id === settings.course)) settings.course = 'porto'
-if (motion.matches) settings.shake = false
-motion.addEventListener('change', () => {
-  if (motion.matches) {
-    settings.shake = false
-    refresh()
-  }
+// The page shows what was chosen last time, and somebody may have chosen again while this
+// was still on its way.
+const shown = (name) => document.querySelector(`[name=${name}]:checked`).value
+const early = { course: shown('course'), natas: shown('mode') === 'natas' }
+if (early.course !== settings.course || early.natas !== settings.natas) {
+  Object.assign(settings, early)
+  save()
+}
+// A ride in another tab counts here too, and is not written over.
+addEventListener('storage', ({ key, newValue }) => {
+  if (key !== 'ud-settings-1' || !newValue) return
+  for (const [name, value] of Object.entries(JSON.parse(newValue))) if (!choices.includes(name)) settings[name] = value
+  if (state === 'home') ui.refresh()
 })
+if (calm.matches) settings.shake = false
+calm.addEventListener('change', () => {
+  if (calm.matches) change('shake', false)
+  if (state === 'home') setTheStage()
+})
+const picked = () => courses.find(({ id }) => id === settings.course)
+const mode = () => ({ assist: settings.assist, natas: settings.natas })
 function save() {
   try {
     localStorage.setItem('ud-settings-1', JSON.stringify(settings))
   } catch {}
 }
-function relabel(id, name, label) {
-  $(id)
-    .querySelector('use')
-    .setAttribute('href', '#' + name)
-  $(id).title = label
-  $(id).setAttribute('aria-label', label)
-}
-// Shown in settings. WebGPU needs an adapter as well as the API, and the
-// renderer confirms the backend once a race starts.
-$('engine').textContent = 'WebGL 2'
-if (!forceWebGL())
-  navigator.gpu?.requestAdapter({ powerPreference: 'high-performance', featureLevel: 'compatibility' }).then(
-    (adapter) => {
-      if (adapter && !render) $('engine').textContent = 'WebGPU'
-    },
-    () => {},
-  )
-const picked = () => courses.find(({ id }) => id === settings.course)
-const mode = () => ({ assist: settings.assist, natas: settings.natas })
-// The page has asked for the first course's picture before this script ran. The
-// other one loads when somebody reaches for its card.
-function cover(id) {
-  if (!covers.has(id)) covers.set(id, Object.assign(new Image(), { alt: '', src: pictures[id] }))
-  return covers.get(id)
-}
-function showCover(id) {
-  const image = cover(id)
-  if (!image.isConnected) $('covers').append(image)
-  const fade = () => covers.forEach((other, key) => other.classList.toggle('on', key === picked().id))
-  image.decode().then(fade, fade)
-}
-document.querySelector('.blanks').lastElementChild.onanimationend = (e) => e.target.parentNode.remove()
-const refreshPicker = coursePicker($('courses'), settings, () => {
-  save()
-  refresh()
-})
-for (const card of $('courses').querySelectorAll('label')) {
-  card.onpointerenter = () => cover(card.querySelector('input').value)
-}
-for (const radio of document.querySelectorAll('input[name=mode]')) {
-  radio.onchange = () => {
-    settings.natas = radio.value === 'natas'
-    save()
-    refresh()
-  }
-}
-function refresh() {
-  refreshPicker()
-  for (const radio of document.querySelectorAll('input[name=mode]')) {
-    radio.checked = (radio.value === 'natas') === settings.natas
-  }
-  game.dataset.course = picked().id
-  showCover(picked().id)
-  game.dataset.mode = settings.natas ? 'natas' : 'time'
-  $('assist').checked = settings.assist
-  $('showHud').checked = settings.showHud
-  game.classList.toggle('clean', !settings.showHud)
-  $('view').setAttribute('aria-pressed', settings.shake)
-  $('assist').disabled = game.dataset.state === 'paused'
-  $('quality').value = settings.quality
-  $('volume').checked = settings.volume
-  $('shake').checked = settings.shake
-  sound.set(settings.volume)
-  relabel('sound', settings.volume ? 'audio' : 'mute', '効果音')
-  $('sound').setAttribute('aria-pressed', settings.volume)
-}
-refresh()
-for (const id of ['quality', 'volume', 'shake', 'assist', 'showHud']) {
-  $(id).onchange = () => {
-    settings[id] = $(id).type === 'checkbox' ? $(id).checked : $(id).value
-    refresh()
-    save()
-    sound.unlock()
-    sound.tone(600)
-    if (state === 'paused' && render) render(race, settings)
-  }
-}
-$('sound').onclick = () => {
-  settings.volume = !settings.volume
-  refresh()
-  save()
-  sound.unlock()
-  sound.tone(710)
-}
-$('full').onclick = async () => {
-  try {
-    if (document.fullscreenElement) await document.exitFullscreen()
-    else await document.documentElement.requestFullscreen()
-  } catch {
-    $('full').hidden = true
-  }
-}
-document.addEventListener('fullscreenchange', () => {
-  if (document.fullscreenElement) relabel('full', 'shrink', '全画面を終了')
-  else relabel('full', 'expand', '全画面表示')
-})
-const held = new Set(),
-  touches = new Map()
-const control = {}
-const mappings = {
-  ArrowLeft: 'left',
-  KeyA: 'left',
-  ArrowRight: 'right',
-  KeyD: 'right',
-  ArrowUp: 'pedal',
-  KeyW: 'pedal',
-  ArrowDown: 'brake',
-  KeyS: 'brake',
-  Space: 'brake',
-}
-function input() {
-  for (const k of Object.values(mappings)) control[k] = false
-  for (const key of held) control[mappings[key]] = true
-  for (const el of touches.values()) control[el.dataset.hold] = true
-}
-const dragZone = $('dragZone')
-let finger = null
-dragZone.onpointerdown = (e) => {
-  if (state !== 'race' || e.button !== 0 || finger) return
-  dragZone.setPointerCapture(e.pointerId)
-  finger = { id: e.pointerId, x: e.clientX }
-}
-dragZone.onpointermove = (e) => {
-  if (finger?.id === e.pointerId) control.drag = Math.max(-1, Math.min(1, (e.clientX - finger.x) / 60))
-}
-dragZone.onlostpointercapture = (e) => {
-  if (finger?.id === e.pointerId) {
-    control.drag = 0
-    finger = null
-  }
-}
-function release() {
-  control.drag = 0
-  finger = null
-  held.clear()
-  touches.forEach((el) => el.classList.remove('down'))
-  touches.clear()
-  input()
-}
-for (const el of document.querySelectorAll('[data-hold]')) {
-  el.onpointerdown = (e) => {
-    if (state !== 'race') return
-    e.preventDefault()
-    el.setPointerCapture(e.pointerId)
-    touches.set(e.pointerId, el)
-    el.classList.add('down')
-    input()
-  }
-  el.onlostpointercapture = (e) => {
-    touches.delete(e.pointerId)
-    el.classList.remove('down')
-    input()
-  }
-  el.oncontextmenu = (e) => e.preventDefault()
-}
+
 let state = 'home',
+  race = null,
   from = 0,
-  race,
-  render,
-  dialogName = '',
   last = 0,
+  // Seconds on the clock of the race. The bike may go at `readyAt`.
   elapsed = 0,
   readyAt = 0,
-  previousCount = 0,
-  noticeUntil = 0,
-  splitUntil = 0,
-  impactUntil = 0
-const hitArt = $('hitArt')
-let showFailureTimer = 0
-hitArt.onanimationend = () => hitArt.classList.remove('pop')
-function screen(next) {
-  clearTimeout(showFailureTimer)
-  if (next !== 'crashed') hitArt.classList.remove('pop')
+  counted = 0,
+  impactUntil = 0,
+  // The way back onto the bike after a fall.
+  rejoining = 0
+// A fall is part of the ride. Thumbs and keys that stay down through it still count.
+const riding = () => state === 'race' || state === 'crashed'
+// Whoever takes hold of the bars on the way to the line has them when the count ends.
+const ready = () => riding() || state === 'flight'
+const bars = controls(ready)
+const stage = backstage({ canvas, lost, report: (share) => ui.progress(share) })
+
+// ---------------------------------------------------------------- the screens
+
+const act = {
+  start,
+  again: () => start(from),
+  pause: askPause,
+  resume,
+  home,
+  pick(id) {
+    if (id === settings.course) return
+    settings.course = id
+    save()
+    ui.refresh()
+    sound.unlock()
+    sound.tone(600)
+    setTheStage(450)
+  },
+  change(key, value) {
+    change(key, value)
+    sound.unlock()
+    sound.tone(key === 'volume' ? 710 : 600)
+    if (state === 'home' && ['natas', 'quality'].includes(key)) setTheStage(150)
+    if (state === 'paused') stage.render?.(race, settings)
+  },
+}
+function change(key, value) {
+  settings[key] = value
+  sound.set(settings.volume)
+  save()
+  ui.refresh()
+}
+const ui = screens({ settings, act })
+sound.set(settings.volume)
+
+function enter(next) {
+  clearTimeout(rejoining)
   state = next
-  const home = next === 'home' || next === 'loading'
-  game.dataset.state = next
-  $('home').hidden = !home
-  $('hud').hidden = $('world').hidden = $('vignette').hidden = home
-  $('loading').hidden = next !== 'loading'
-  $('home').inert = document.querySelector('header').inert = next === 'loading'
-  $('full').hidden = !home || !document.fullscreenEnabled
-  $('settings').hidden = !home
-  $('assist').disabled = next === 'paused'
-  $('view').hidden = $('stop').hidden = home
-  if (next !== 'race') {
-    release()
-    sound.update(null)
-    if (next !== 'crashed') render?.loop(null)
+  ui.show(next)
+  if (!riding()) bars.release()
+  // Behind the results the bike still rolls.
+  if (next === 'finished') return
+  if (next !== 'race') sound.update(null)
+  if (!riding()) stage.render?.loop(null)
+}
+
+// ---------------------------------------------------- behind the start screen
+
+// The opening picture is a photograph at first. The place itself takes over when it
+// stands, unless somebody would rather see nothing move, or the machine is too weak.
+const lively = () => !calm.matches && settings.quality !== 'low' && strain < 40
+let wish = 0,
+  touched = 0,
+  strain = 0
+const pull = { x: 0, y: 0 }
+function setTheStage(wait = 0) {
+  clearTimeout(wish)
+  if (race?.course !== picked()) rest()
+  // The picture stands while the shaders of another quality or mode are made.
+  else stage.render?.loop(null)
+  // Whoever has asked to save data gets a place when they ride there.
+  if (navigator.connection?.saveData && stage.course !== picked()) return
+  wish = setTimeout(async () => {
+    const waiting = new Descent(undefined, settings.assist, 0, { course: picked(), natas: settings.natas })
+    try {
+      const render = await stage.want(Object.assign(waiting, { approach: 0, pull }), settings)
+      ui.engine(render.backend)
+    } catch (e) {
+      // Nobody has asked for a race yet. The start tries again and says what is wrong.
+      if (e.name !== 'AbortError') console.warn(e)
+      return
+    }
+    if (state !== 'home' || waiting.course !== picked()) return
+    race = waiting
+    if (!lively()) return rest()
+    stage.render(race, settings)
+    ui.live(true)
+    wake()
+  }, wait)
+}
+// The photograph comes back over the picture, and nothing is drawn any more.
+function rest() {
+  stage.render?.loop(null)
+  ui.live(false)
+}
+function wake() {
+  touched = last = performance.now()
+  stage.render.loop(film)
+}
+function film(now) {
+  // Thirty pictures a second on a phone, which has better things to do with its battery,
+  // and no more than some sixty on a screen that would show twice as many.
+  if (now - last < (thumbs.matches ? 30 : 10)) return
+  const dt = (now - last) / 1000
+  last = now
+  stage.render(race, settings, dt)
+  // Below 14 pictures a second the page itself would drag. The photograph does it then.
+  strain = Math.max(0, strain + (dt > 0.07 ? 1 : -1))
+  if (!lively()) rest()
+  // Nobody has moved for a while: the picture stands still until somebody does.
+  else if (now - touched > 90000) stage.render.loop(null)
+}
+function stir() {
+  const slept = performance.now() - touched > 90000
+  touched = performance.now()
+  if (slept && state === 'home' && race?.approach === 0 && stage.render && lively()) wake()
+}
+addEventListener(
+  'pointermove',
+  (e) => {
+    if (e.pointerType === 'mouse') {
+      pull.x = (e.clientX / innerWidth) * 2 - 1
+      pull.y = (e.clientY / innerHeight) * 2 - 1
+    }
+    stir()
+  },
+  { passive: true },
+)
+// Opening the speakers takes a tenth of a second. Done when the button goes down, it is
+// over when the click arrives and the flight begins.
+for (const sign of ['pointerdown', 'keydown'])
+  addEventListener(
+    sign,
+    () => {
+      sound.unlock()
+      stir()
+    },
+    { passive: true },
+  )
+addEventListener('resize', stir)
+
+// ------------------------------------------------------------------- the race
+
+// Seconds from the opening picture to the line. The count begins on the way.
+const flight = 1.5,
+  lead = 0.8
+let asked = 0
+async function start(gate = 0) {
+  if (state === 'loading' || state === 'flight') return
+  const first = state === 'home' && !gate
+  const mine = ++asked
+  from = gate
+  pauseLater = false
+  clearTimeout(wish)
+  sound.unlock()
+  sound.tone(570)
+  const next = new Descent(event, settings.assist, from, { course: picked(), natas: settings.natas })
+  if (first) Object.assign(next, { approach: 0, pull })
+  enter('loading')
+  try {
+    const render = await stage.want(next, settings)
+    if (mine !== asked) return
+    ui.engine(render.backend)
+    race = next
+    counted = -1
+    impactUntil = readyAt = 0
+    ui.ride(race, from)
+    // Straight to the line for a retry, a practice run and whoever wants no motion.
+    const fly = first && !calm.matches
+    if (!fly) race.approach = 1
+    elapsed = fly ? -3 - lead : -3
+    render(race, settings)
+    ui.live(true)
+    enter(fly ? 'flight' : 'race')
+    if (fly) sound.dive(flight)
+    last = performance.now()
+    if (document.hidden || away) pause()
+    else render.loop(frame)
+  } catch (e) {
+    if (mine !== asked) return
+    console.error(e)
+    enter('home')
+    ui.problem({ GPU: 'gpu', 'Device lost': 'lost' }[e.message] ?? 'load')
+    if (e.message === 'Device lost') onceMore()
   }
 }
-screen('home')
-
-function closePanel() {
-  dialogName = ''
-  panel.close()
-}
-// Actions are [label, function] pairs, the main one first. Focus goes to the
-// main one, or back to `focus` when a sub-panel returns to its menu.
-function dialog(name, caption, title, actions, focus = 0) {
-  panel.dataset.name = dialogName = name
-  $('caption').textContent = caption
-  $('heading').textContent = title
-  for (const key of ['options', 'training', 'instructions', 'results', 'problem'])
-    $(key).hidden = key !== name
-  const buttons = actions.map(([label, action], i) => {
-    const button = text('button', 'button plate', '')
-    if (i === actions.length - 1 && i) button.className = 'button quiet'
-    else if (!i && name !== 'training') button.classList.add('primary')
-    button.append(...[label].flat())
-    button.onclick = action
-    return button
-  })
-  $('choices').replaceChildren(...buttons)
-  if (!panel.open) panel.showModal()
-  // Whatever is too long for the screen can be scrolled with the keyboard too.
-  const body = panel.querySelector('.body')
-  body.scrollTop = 0
-  if (body.scrollHeight > body.clientHeight) body.tabIndex = 0
-  else body.removeAttribute('tabindex')
-  buttons[focus].focus()
-}
-const home = () => {
+function home() {
   from = 0
-  closePanel()
-  screen('home')
-  refresh()
-  // After a ride there is no earlier focus to return to.
-  if (document.activeElement === document.body) $('start').focus()
-}
-const back = () => {
-  if (state !== 'paused') home()
-  else if (dialogName === 'pause') resume()
-  else pauseMenu({ instructions: 2, options: 3 }[dialogName])
-}
-const help = () => dialog('instructions', '', '操作方法', [['戻る', back]])
-const options = () => dialog('options', '', '設定', [['完了', back]])
-function pauseMenu(focus) {
-  dialog(
-    'pause',
-    race.course.name,
-    '一時停止',
-    [
-      ['レース再開', resume],
-      ['リトライ', start],
-      ['操作方法', help],
-      ['設定', options],
-      ['タイトルに戻る', home],
-    ],
-    focus,
-  )
+  enter('home')
+  ui.refresh()
+  // The photograph first, then the camera is where it belongs again.
+  rest()
+  setTheStage(350)
 }
 function pause() {
-  if (state !== 'race') return
-  screen('paused')
-  pauseMenu()
+  if (state !== 'race' && state !== 'flight') return
+  // Over the line there is nothing left to pause.
+  if (race.player.finish) finish()
+  else enter('paused')
+}
+// After a fall nothing runs. A pause asked for then follows when the rider is back.
+let pauseLater = false
+function askPause() {
+  if (state === 'crashed') pauseLater = true
+  else pause()
 }
 function resume() {
-  closePanel()
   // Keys belong to the bike now, not to the button that was pressed last.
   document.activeElement.blur()
   sound.unlock()
-  screen('race')
+  enter(race.approach < 1 ? 'flight' : 'race')
   last = performance.now()
-  render.loop(frame)
+  stage.render.loop(frame)
 }
-const seconds = (n) => n.toFixed(2) + ' 秒'
-const signed = (n) => (n > 0 ? '+' : '−') + Math.abs(n).toFixed(2)
-function finish() {
-  screen('finished')
-  const { course, basket, sections, time } = race
+// At the line the clock stands and the run is saved. The bike rolls out in front of the
+// people before anybody talks about times, unless somebody cannot wait.
+const applause = 1
+let outcome = null
+function cross() {
+  const { course } = race
   const previous = bestOf(settings, course, mode())
   const record = !from && saveRun(settings, course, mode(), race)
   if (!from) save()
-  $('finalTime').textContent = formatTime(time)
-  $('basketResult').hidden = !basket
-  if (basket) {
-    const count = `${basket.count} / ${course.natas.length} 個`
-    $('basketResult').replaceChildren(text('b', '', basket.boxes), '箱', text('span', '', count))
-  }
-  $('recordText').className = record ? 'best' : ''
-  $('recordText').textContent = from
-    ? '練習の記録は残りません'
-    : record
-      ? '自己ベスト更新' + (previous.time ? '　' + signed(time - previous.time) + ' 秒' : '')
-      : basket
-        ? `自己ベスト　${previous.basket.boxes} 箱　${previous.basket.count} 個`
-        : '自己ベスト　' + formatTime(previous.time)
-  // A practice run lists only the sections it covered from start to end.
-  const ridden = course.sections.map((section, i) => ({ ...section, ...sections[i] })).filter(({ time }) => !from || time)
-  $('sectionList').hidden = !ridden.length
-  $('sectionList').replaceChildren(
-    ...ridden.map(({ name, target, time, hit }, i) => {
-      const item = document.createElement('li')
-      const painted = tile(name, hit ? 'won' : '')
-      painted.style.setProperty('--i', i)
-      item.append(
-        painted,
-        portuguese('span', '', name),
-        text('b', '', time ? seconds(time) : '--'),
-        text('small', '', '目標 ' + target.toFixed(1)),
-      )
-      if (time) item.append(text('span', 'unseen', hit ? '達成' : '未達成'))
-      return item
-    }),
-  )
-  $('topSpeed').textContent = (race.maxSpeed * 3.6).toFixed(1) + ' km/h'
-  $('longest').textContent = race.longestAir.toFixed(2) + ' 秒'
-  $('jumps').textContent = race.jumps + ' 回'
-  $('closeCalls').textContent = race.closeCalls + ' 回'
-  dialog('results', course.name, race.falls ? '完走　復帰 ' + race.falls + ' 回' : '完走！', [
-    ['もう一度走る', start],
-    ['タイトルに戻る', home],
-  ])
+  outcome = { race, from, previous, record }
+  ui.news('finish')
+  sound.horn()
+}
+function finish() {
+  enter('finished')
+  ui.results(outcome)
   sound.tone(1047, 0.35, 0.21)
 }
-// Screen readers get the news at most every 2.5 seconds, the latest one only.
-let spokenAt = -Infinity,
-  speech = 0
-function say(words) {
-  clearTimeout(speech)
-  $('announcer').textContent = ''
-  speech = setTimeout(
-    () => {
-      spokenAt = performance.now()
-      $('announcer').textContent = words
-    },
-    Math.max(100, spokenAt + 2500 - performance.now()),
-  )
-}
-// One message at a time, on a small plate under the direction sign.
-function notice(parts, duration = 1, words) {
-  noticeUntil = race.time + duration
-  const note = text('div', 'note plate white', '')
-  note.append(...parts)
-  $('status').replaceChildren(note)
-  say(words || parts.map((part) => part.textContent ?? part).filter(Boolean).join('、'))
-}
+// The clock of the race stands behind the line, but not what happens there.
+const passed = () => race.time + race.after
 function strike(side, hard) {
-  if (!hard && race.time < impactUntil + 0.27 && impactUntil > 0) return
-  impactUntil = race.time + 0.19
+  if (!hard && passed() < impactUntil + 0.27 && impactUntil > 0) return
+  impactUntil = passed() + 0.19
   const strength = hard ? 1 : race.player.kick || 0.8
   sound.strike(side, strength, hard)
-  $('soundWord').textContent = hard ? 'CRASH!' : strength > 0.88 ? 'KRAK!' : 'BAM!'
-  hitArt.classList.toggle('right', side > 0)
-  hitArt.classList.toggle('wreck', hard)
-  hitArt.classList.toggle('motion', settings.shake)
-  if (hitArt.classList.contains('pop')) {
-    hitArt.classList.remove('pop')
-    void hitArt.getBoundingClientRect()
-  }
-  hitArt.classList.add('pop')
+  ui.strike(side, strength, hard)
 }
+// `side` carries the index of a section, a nata or a box.
 function event(name, side) {
-  if (name === 'pass') sound.flyby(side, race.player.near, race.player.v)
+  const { player } = race
+  if (name === 'pass') sound.flyby(side, player.near, player.v)
   if (name === 'split') {
-    const i = race.splits.length - 1
-    const delta = race.time - bestOf(settings, race.course, mode()).splits[i]
-    if (!from && !race.basket && Number.isFinite(delta)) {
-      splitUntil = race.time + 1.5
-      $('split').textContent = signed(delta)
-      $('split').className = delta > 0 ? '' : 'ahead'
-    }
+    const delta = race.time - bestOf(settings, race.course, mode()).splits[race.splits.length - 1]
+    if (!from && !race.basket && Number.isFinite(delta)) ui.news('split', delta)
     sound.tone(784)
     sound.tone(1047, 0.21, 0.16, 0.11)
   }
-  // `side` carries the index for the next three.
   if (name === 'section') {
     const { time, hit } = race.sections[side]
-    const { name, target } = race.course.sections[side]
-    if (time) {
-      const result = hit ? text('mark', '', '目標達成') : text('span', '', seconds(time - target) + '届かず')
-      notice([tile(name, hit ? 'won' : ''), portuguese('span', '', name), text('b', '', seconds(time)), result], 2)
-    }
+    if (time) ui.news('section', side)
     if (hit) sound.tone(1319, 0.42, 0.14, 0.2)
   }
   if (name === 'nata') sound.nata(side % 6)
   if (name === 'box') sound.box()
-  if (name === 'fall') strike(race.player.strikeSide || 1, true)
-  if (name === 'land') sound.impact(1.35 * race.player.bounce)
+  if (name === 'fall') strike(player.strikeSide || 1, true)
+  if (name === 'land') sound.impact(1.35 * player.bounce)
   if (name === 'bump') strike(side, false)
-  if (name === 'splash') sound.splash(side, Math.min(1, race.player.v / 18))
-  render?.event(name, race.player, side)
+  if (name === 'splash') sound.splash(side, Math.min(1, player.v / 18))
+  if (name === 'finish') cross()
+  stage.render?.event(name, player, side)
 }
 function toggleShake() {
-  settings.shake = !settings.shake
-  notice(['カメラの揺れ ' + (settings.shake ? 'オン' : 'オフ')])
-  save()
-  refresh()
+  change('shake', !settings.shake)
+  ui.news('shake', settings.shake)
 }
-async function start() {
-  if (state === 'loading') return
-  closePanel()
-  screen('loading')
-  sound.unlock()
-  sound.tone(570)
-  try {
-    if (!render) {
-      const { createRenderer } = await import('./render.js')
-      // Load the sign typeface before painting the texture atlas.
-      await document.fonts.load('italic 900 111px Barlow').catch(() => {})
-      await document.fonts.ready
-      render = await createRenderer($('world'), { onLost })
-      $('engine').textContent = render.backend
-    }
-    const course = picked()
-    await render.setCourse(course)
-    race = new Descent(event, settings.assist, from, { course, natas: settings.natas })
-    drawInstruments = instruments(course)
-    $('basket').hidden = !settings.natas
-    $('world').setAttribute('aria-label', course.scene + (settings.natas ? 'ナタを集めながら走ります。' : '最速タイムを目指します。'))
-    $('mode').hidden = !from
-    elapsed = -3
-    readyAt = 0
-    previousCount = -1
-    noticeUntil = splitUntil = impactUntil = 0
-    $('status').replaceChildren()
-    screen('race')
-    updateHud()
-    render(race, settings)
-    last = performance.now()
-    if (document.hidden) pause()
-    else render.loop(frame)
-  } catch (e) {
-    console.error(e)
-    screen('home')
-    $('problem').textContent =
-      e.message === 'GPU'
-        ? 'WebGPU と WebGL 2 のどちらも利用できません。ブラウザーのハードウェアアクセラレーションを有効にしてから、再読み込みしてください。'
-        : 'コースの読み込みに失敗しました。ページを再読み込みしてください。'
-    dialog('problem', '', '起動できませんでした', [
-      ['再読み込み', () => location.reload()],
-      ['閉じる', home],
-    ])
+// Whole seconds to go, 0 for the start itself.
+function tell() {
+  const left = readyAt - elapsed
+  const count = Math.ceil(left)
+  // Back at a gate the view itself is the cue.
+  race.count = readyAt > 0 || left > 3 ? 0 : left
+  if (count !== counted && count <= 3) {
+    counted = count
+    if (count > 0) sound.tone(490, 0.17)
+    else if (!count) readyAt ? sound.tone(980, 0.46) : sound.horn()
+    if (!readyAt) ui.count(count)
   }
-}
-function updateHud() {
-  const count = Math.ceil(readyAt - elapsed)
-  if (count !== previousCount) {
-    previousCount = count
-    countdown(count)
-  }
-  drawInstruments(race, count > 0)
-  $('hints').hidden = readyAt > 0 || elapsed > 0.5
-  $('vignette').classList.toggle('hit', race.time < impactUntil)
-  $('split').hidden = race.time >= splitUntil
-  if (race.time >= noticeUntil) $('status').replaceChildren()
-}
-// Three tiles turn before the start. Back at a gate the view itself is the cue.
-function countdown(count) {
-  if (count >= 0) sound.tone(count ? 490 : 980, count ? 0.17 : 0.46)
-  const face = count ? tile('', 'turn') : text('div', 'go plate', 'スタート')
-  if (count) face.append(text('b', '', count))
-  $('countdown').replaceChildren(...(readyAt > 0 || count < 0 ? [] : [face]))
+  ui.frame(race, { waiting: left > 0, hit: passed() < impactUntil })
 }
 function frame(now) {
   const dt = Math.max(0, (now - last) * 0.001)
   last = now
+  const { render } = stage
   // The clock and the rider stop at a crash. Sparks and dust fly on until the
   // rider is back at the gate.
   if (state === 'crashed') render(race, settings, dt)
-  if (state !== 'race') return
+  if (!['flight', 'race', 'finished'].includes(state)) return
   elapsed += Math.min(0.25, dt)
-  // Fixed physics step keeps the collision response stable on slow devices.
-  while (race.time + 1 / 120 <= elapsed && !race.player.finish && !race.failure) {
-    race.tick(1 / 120, control)
+  if (state === 'flight') {
+    race.approach = clamp((elapsed + 3 + lead) / flight, 0, 1)
+    if (race.approach === 1) enter('race')
   }
-  updateHud()
-  sound.update(elapsed >= readyAt ? race.player : null, control.brake || race.player.brake)
+  // Fixed physics step keeps the collision response stable on slow devices.
+  while (passed() + 1 / 120 <= elapsed && !race.failure && !race.still) {
+    race.tick(1 / 120, bars.control)
+  }
+  if (state !== 'finished') tell()
+  sound.update(
+    elapsed >= readyAt && !race.still ? race.player : null,
+    bars.control.brake || race.player.brake,
+    race.course.calls,
+  )
   render(race, settings, dt)
   if (race.failure) {
-    screen('crashed')
-    notice([text('span', '', race.failure), text('mark', '', '＋3 秒')], 0, race.failure + '、3秒加算')
-    showFailureTimer = setTimeout(rejoin, 950)
-  } else if (race.player.finish) finish()
+    enter('crashed')
+    ui.news('fall', race.failure)
+    rejoining = setTimeout(rejoin, 950)
+  } else if (state === 'race' && race.after > applause) finish()
+  else if (race.still) render.loop(null)
 }
 // Back on the bike at the last gate. Nothing to press, one short count.
 function rejoin() {
-  const advice =
-    race.failure === '飛距離不足'
-      ? '手前から加速してジャンプ台へ'
-      : race.failure === '着地コースを外れました'
-        ? '踏み切る前にハンドルを正面へ'
-        : 'カーブの手前で減速しよう'
+  const { failure } = race
   race.recover()
+  bars.centre()
   readyAt = race.time
   elapsed = readyAt - 0.8
-  previousCount = -1
+  counted = -1
   resume()
-  $('world').animate(settings.shake ? { opacity: [0, 1], scale: [1.16, 1] } : { opacity: [0, 1] }, {
-    duration: 750,
-    easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)',
-  })
-  notice([advice], 1.8)
-  if (document.hidden) pause()
+  ui.news('back', failure)
+  if (document.hidden || away || pauseLater) pause()
+  pauseLater = false
 }
-$('dismiss').onclick = back
-panel.oncancel = (e) => {
-  e.preventDefault()
-  back()
-}
-// Browsers may close a dialog on the second Esc without asking.
-panel.onclose = () => {
-  if (dialogName && !panel.open) back()
-}
-// Where `closedby` is missing, a press outside the panel closes it from here.
-if (!('closedBy' in HTMLDialogElement.prototype))
-  panel.onclick = (e) => {
-    const b = panel.getBoundingClientRect()
-    if (e.target === panel && (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom)) back()
-  }
-$('start').onclick = start
-$('practice').onclick = () => {
-  const { name, practice } = picked()
-  dialog('training', name, '区間練習', [
-    ...practice.map(([place, gate]) => [
-      [place, ' ', text('b', '', gate.toLocaleString('ja-JP') + ' m')],
-      () => {
-        from = gate
-        start()
-      },
-    ]),
-    ['戻る', back],
-  ])
-}
-$('help').onclick = help
-$('settings').onclick = options
-$('stop').onclick = pause
-$('view').onclick = toggleShake
+
+// ------------------------------------------------------------ the world outside
+
+// A key that is held down when another page opens means nothing there until it is pressed
+// anew. On the bike it does.
+const page = () => state + ui.page
+const pressed = new Map()
+addEventListener(
+  'keydown',
+  (e) => {
+    if (!e.repeat) pressed.set(e.code, page())
+    else if (!ready() && pressed.get(e.code) !== page()) {
+      e.preventDefault()
+      e.stopPropagation()
+    }
+  },
+  true,
+)
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return
   if (e.code === 'KeyR' && !e.repeat && ['race', 'finished', 'crashed', 'paused'].includes(state)) {
     e.preventDefault()
-    start()
+    start(from)
     return
   }
-  if (panel.open) return
-  if (state === 'home' && e.code === 'Enter' && !document.activeElement.matches('button')) {
+  if (ui.busy) return
+  if (state === 'home' && e.code === 'Enter' && !document.activeElement.matches('button, a')) {
     e.preventDefault()
     start()
-  } else if (state === 'race') {
-    if (mappings[e.code]) {
+  } else if (state === 'loading' && e.code === 'Escape') {
+    // A file that never comes holds nobody here.
+    e.preventDefault()
+    asked++
+    home()
+  } else if (ready()) {
+    if (e.code === 'Enter' && race.player.finish) {
+      // Not for the button that appears under it.
       e.preventDefault()
-      held.add(e.code)
-      input()
+      return finish()
     }
+    if (bars.press(e.code)) e.preventDefault()
     if (e.repeat) return
     if (['Escape', 'KeyP'].includes(e.code)) {
       e.preventDefault()
-      pause()
+      askPause()
     }
-    if (e.code === 'KeyH') {
-      settings.showHud = !settings.showHud
-      save()
-      refresh()
-    }
+    if (e.code === 'KeyH') change('showHud', !settings.showHud)
     if (e.code === 'KeyC') toggleShake()
   }
 })
-addEventListener('keyup', (e) => {
-  held.delete(e.code)
-  input()
+addEventListener('keyup', (e) => bars.lift(e.code))
+// Somebody may turn to another window while a course loads or right after a crash.
+// Nothing runs then that could be paused, so the next start does it.
+let away = false
+addEventListener('blur', () => {
+  away = true
+  // Nobody hears of a key that is let go in another window.
+  bars.release()
+  pause()
 })
-addEventListener('blur', pause)
+for (const sign of ['focus', 'pointerdown', 'keydown']) addEventListener(sign, () => (away = false), true)
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) pause()
+  if (!document.hidden) return
+  pause()
+  // Behind the finish the bike rolls on when somebody looks again. Until then it is quiet.
+  sound.update(null)
 })
-function watchCanvas(canvas) {
-  canvas.addEventListener('contentvisibilityautostatechange', (e) => {
+function watch(world) {
+  world.addEventListener('contentvisibilityautostatechange', (e) => {
     if (e.skipped && document.hidden) pause()
   })
 }
-watchCanvas($('world'))
+watch(canvas())
 addEventListener('resize', () => {
-  if (render && ['paused', 'finished', 'crashed'].includes(state)) render(race, settings)
+  if (stage.render && ['paused', 'finished', 'crashed'].includes(state)) stage.render(race, settings)
 })
-// A lost GPU device cannot draw again. Replace the canvas so the next race
+// A lost GPU device cannot draw again. Replace the canvas so that the next picture
 // starts a new renderer, and keep the run's records and settings.
-function onLost() {
-  const fresh = $('world').cloneNode()
-  $('world').replaceWith(fresh)
-  watchCanvas(fresh)
-  render?.dispose()
-  render = null
-  if (state === 'home' || state === 'loading') return
-  from = 0
-  screen('home')
-  refresh()
-  $('problem').textContent =
-    'GPUの描画が停止しました。もう一度レースを始めるか、ページを再読み込みしてください。記録と設定は残っています。'
-  dialog('problem', '', '描画が中断されました', [
-    ['タイトルに戻る', home],
-    ['再読み込み', () => location.reload()],
-  ])
+let losses = 0
+function lost() {
+  const fresh = canvas().cloneNode()
+  canvas().replaceWith(fresh)
+  watch(fresh)
+  ui.live(false)
+  // Whoever waits for the start hears of it there.
+  if (state === 'loading') return
+  if (state !== 'home') {
+    from = 0
+    enter('home')
+    ui.refresh()
+    ui.problem('lost')
+  }
+  onceMore()
 }
+// Behind the start screen again, but not for ever.
+function onceMore() {
+  if (losses++ < 1) setTheStage(1000)
+}
+// Shown in settings. WebGPU needs an adapter as well as the API, and the renderer
+// confirms the backend once it runs.
+ui.engine('WebGL 2')
+if (!forceWebGL())
+  navigator.gpu?.requestAdapter({ powerPreference: 'high-performance', featureLevel: 'compatibility' }).then(
+    (adapter) => adapter && ui.engine('WebGPU'),
+    () => {},
+  )
+
+// Whoever was faster than this file has pressed the start button already.
+const eager = document.getElementById('game').dataset.state === 'loading'
+enter('home')
+ui.refresh()
+if (eager) start()
+// First the page and the line that draws itself on it, then the place.
+const settle = () => state === 'home' && setTheStage(1100)
+if (document.readyState === 'complete') settle()
+else addEventListener('load', settle, { once: true })

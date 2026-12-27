@@ -23,8 +23,12 @@ export async function createRenderer(canvas, { onLost } = {}) {
   renderer.setClearColor(0x000000, 0)
   renderer.shadowMap.type = T.PCFShadowMap
   const lost = renderer.onDeviceLost
+  let giveUp
+  const gone = new Promise((_, reject) => (giveUp = reject))
+  gone.catch(() => {})
   renderer.onDeviceLost = (info) => {
     lost.call(renderer, info)
+    giveUp(Error('Device lost'))
     onLost?.(info)
   }
   let mode = '',
@@ -62,13 +66,20 @@ export async function createRenderer(canvas, { onLost } = {}) {
     height = h
   }
 
-  const { draw, event, setCourse } = await createView(renderer)
-  const frame = (race, options, dt = 0) => {
+  const { draw, event, prepare, setCourse } = await createView(renderer)
+  const paint = (how) => (race, options, dt = 0, ...rest) => {
     resize(options.quality, dt)
-    draw(race, lean ? { ...options, lean } : options, width, height, dt)
+    return how(race, lean ? { ...options, lean } : options, width, height, dt, ...rest)
   }
+  const frame = paint(draw)
   frame.event = event
   frame.setCourse = setCourse
+  // Resolves when the first picture is done, so that no countdown runs behind it.
+  // Shaders of a lost device may take forever, so nobody waits for those.
+  const first = async (race, options, report) => {
+    if (await paint(prepare)(race, options, 0, report)) await renderer.backend.device?.queue.onSubmittedWorkDone()
+  }
+  frame.prepare = (race, options, report) => Promise.race([first(race, options, report), gone])
   frame.backend = renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL 2'
   // Effect passes render once per animation frame, so the game loop runs on
   // the renderer's own frame clock.

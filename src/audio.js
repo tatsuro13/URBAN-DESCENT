@@ -1,7 +1,10 @@
+import { callsOf } from './calls.js'
+
 // Wind, tread, brake rub and a freewheel ratchet synthesized at runtime.
 export class Sound {
   constructor() {
     this.enabled = true
+    this.passed = 0
   }
   unlock() {
     if (!this.enabled || !window.AudioContext) return
@@ -70,6 +73,10 @@ export class Sound {
     this.rumble.gain.value = 0
     this.stairs.connect(this.rumble).connect(this.out)
     this.stairs.start()
+    // What the place itself has to say falls silent with the ride.
+    this.around = a.createGain()
+    this.around.connect(this.out)
+    this.call = callsOf(a, sample, this.around)
     a.resume().catch(() => {})
   }
   set(value) {
@@ -92,6 +99,35 @@ export class Sound {
     g.gain.exponentialRampToValueAtTime(0.001, t + duration)
     o.start(t)
     o.stop(t + duration + 0.01)
+  }
+  // The air horn at the start of a race: two reeds a third apart, which rise to their note
+  // as the air comes and sag as it runs out.
+  horn() {
+    if (!this.ctx || !this.enabled) return
+    const a = this.ctx,
+      t = a.currentTime
+    const bell = a.createBiquadFilter(),
+      level = a.createGain()
+    bell.type = 'lowpass'
+    bell.frequency.setValueAtTime(700, t)
+    bell.frequency.exponentialRampToValueAtTime(3000, t + 0.05)
+    bell.frequency.exponentialRampToValueAtTime(600, t + 0.62)
+    level.gain.setValueAtTime(0.001, t)
+    level.gain.exponentialRampToValueAtTime(0.14, t + 0.02)
+    level.gain.setValueAtTime(0.14, t + 0.4)
+    level.gain.exponentialRampToValueAtTime(0.001, t + 0.64)
+    bell.connect(level).connect(this.out)
+    for (const hz of [392, 494]) {
+      const reed = a.createOscillator()
+      reed.type = 'sawtooth'
+      reed.frequency.setValueAtTime(hz * 0.92, t)
+      reed.frequency.exponentialRampToValueAtTime(hz, t + 0.035)
+      reed.frequency.setValueAtTime(hz, t + 0.4)
+      reed.frequency.exponentialRampToValueAtTime(hz * 0.88, t + 0.64)
+      reed.connect(bell)
+      reed.start(t)
+      reed.stop(t + 0.65)
+    }
   }
   impact(strength) {
     if (!this.ctx || !this.enabled) return
@@ -165,7 +201,23 @@ export class Sound {
     filter.frequency.setValueAtTime(1320 + v * 21, t)
     filter.frequency.exponentialRampToValueAtTime(138, t + 0.25)
   }
-  update(r, brake) {
+  // From the opening picture down to the start line: air that rises and lets go.
+  dive(length) {
+    if (!this.ctx || !this.enabled) return
+    const t = this.ctx.currentTime
+    this.pan.pan.setValueAtTime(0, t)
+    const { level, filter } = this.swoosh
+    level.cancelScheduledValues(t)
+    level.setValueAtTime(0.001, t)
+    level.exponentialRampToValueAtTime(0.4, t + length * 0.6)
+    level.exponentialRampToValueAtTime(0.001, t + length * 1.1)
+    filter.frequency.cancelScheduledValues(t)
+    filter.frequency.setValueAtTime(230, t)
+    filter.frequency.exponentialRampToValueAtTime(1450, t + length * 0.6)
+    filter.frequency.exponentialRampToValueAtTime(180, t + length * 1.1)
+  }
+  // `calls` lists the sounds of the course: [distance, kind, side].
+  update(r, brake, calls = []) {
     if (!this.ctx) return
     const t = this.ctx.currentTime
     const speed = r ? Math.min(1.12, r.v / 26) : 0,
@@ -178,8 +230,11 @@ export class Sound {
     set(this.wind.filter.frequency, 180 + speed * (air ? 715 : 1290 + 495 * wall))
     set(this.reflections.level, wheels * (0.33 * wall + (r?.enclosed ? 0.65 : 0)))
     set(this.reflections.filter.frequency, 124 + speed * 295)
-    set(this.crowd.level, r?.passage ? (0.12 + swell) * Math.min(1, speed * 2) : 0)
-    set(this.crowd.filter.frequency, 790 + swell * 980)
+    // Behind the line everybody shouts, and they do not fall silent all at once.
+    if (r) this.cheering = !!r.finish
+    const crowd = this.cheering ? 0.3 : (0.12 + swell) * Math.min(1, speed * 2)
+    this.crowd.level.setTargetAtTime(r?.finish || r?.passage ? crowd : 0, t, r || !this.cheering ? 0.12 : 0.8)
+    set(this.crowd.filter.frequency, this.cheering ? 1150 : 790 + swell * 980)
     set(this.wheel.level, wheels * 0.72)
     set(this.wheel.filter.frequency, 66 + speed * 215)
     set(this.skid.level, brake ? wheels * 0.31 : 0)
@@ -187,5 +242,12 @@ export class Sound {
     set(this.ratchet.level, r?.pedal ? 0.035 * wheels : 0.28 * wheels)
     set(this.stairs.playbackRate, Math.max(0.48, (r?.v || 0) / 10))
     this.rumble.gain.setTargetAtTime(r?.stairs ? wheels * 0.31 : 0, t, 0.024)
+    set(this.around.gain, r ? 1 : 0)
+    if (!r) return
+    // Only what the rider has just passed, not what a restart jumped over. A
+    // context that stands still would save them all up for later.
+    if (this.enabled && this.ctx.state === 'running' && r.s - this.passed < 12)
+      for (const [at, kind, side] of calls) if (at > this.passed && at <= r.s) this.call(kind, side)
+    this.passed = r.s
   }
 }

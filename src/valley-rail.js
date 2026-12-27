@@ -1,8 +1,9 @@
 import * as T from 'three/webgpu'
 import { douro } from './courses/douro.js'
+import { hue, Kit, up } from './kit.js'
+import { rnd } from './utils.js'
 import { cypress } from './valley-farm.js'
-import { Kit, hue, up } from './valley-kit.js'
-import { beside, middle, railLevel, railLine, rnd } from './valley-land.js'
+import { beside, middle, railLevel, railLine } from './valley-land.js'
 import { clumps } from './valley-plants.js'
 import { azure, cream, gold, iron, white, wine } from './valley-sights.js'
 

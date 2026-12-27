@@ -13,8 +13,9 @@ import {
   vec3,
   vec4,
 } from 'three/tsl'
+import { rnd } from './utils.js'
 import { air, cellar } from './valley-air.js'
-import { beside, rnd } from './valley-land.js'
+import { beside } from './valley-land.js'
 import { douro } from './courses/douro.js'
 
 const { route, point } = douro

@@ -1,6 +1,7 @@
 import { douro } from './courses/douro.js'
-import { add, hue, up } from './valley-kit.js'
-import { bed, beside, drawn, floorOf, lowered, reach, rnd } from './valley-land.js'
+import { add, hue, up } from './kit.js'
+import { rnd } from './utils.js'
+import { bed, beside, drawn, floorOf, lowered, reach } from './valley-land.js'
 import { clumps } from './valley-plants.js'
 import { azure, cream, iron, site, white, wine } from './valley-sights.js'
 

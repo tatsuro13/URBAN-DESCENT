@@ -14,9 +14,10 @@ import {
   vec3,
   vec4,
 } from 'three/tsl'
+import { hue, up } from './kit.js'
+import { rnd } from './utils.js'
 import { air } from './valley-air.js'
-import { hue, up } from './valley-kit.js'
-import { beside, drawn, reach, rnd } from './valley-land.js'
+import { beside, drawn, reach } from './valley-land.js'
 import { douro } from './courses/douro.js'
 
 const { point } = douro
@@ -129,7 +130,8 @@ export function tuftMaterial() {
   const bend = blade.w.mul(blade.w).mul(gust).mul(0.07)
   material.positionNode = root.xyz.add(vec3(x.add(bend), blade.y, z.add(bend.mul(0.7))).mul(root.w))
   material.normalNode = transformNormalToView(vec3(0, 1, 0))
-  const tip = varying(blade.w),
+  // At the rim of a blade it is read a little outside, where it would run on without end.
+  const tip = varying(blade.w).clamp(0, 1.5),
     tint = varying(look.xyz)
   const ray = normalize(positionWorld.sub(cameraPosition))
   const through = pow(max(dot(ray, air.sun), 0), 3).mul(air.shine)

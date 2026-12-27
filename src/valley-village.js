@@ -1,8 +1,9 @@
 import { douro } from './courses/douro.js'
+import { add, hue, lerp, up } from './kit.js'
+import { rnd } from './utils.js'
 import { cellar, lampLight, lamps } from './valley-air.js'
-import { add, hue, lerp, up } from './valley-kit.js'
 import { cart } from './valley-farm.js'
-import { beside, edge, floorOf, rnd } from './valley-land.js'
+import { beside, edge, floorOf } from './valley-land.js'
 import { azure, bunting, cream, iron, oak, site, white, wine } from './valley-sights.js'
 
 const { route, point, gapAt } = douro

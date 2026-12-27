@@ -1,18 +1,45 @@
 import * as T from 'three/webgpu'
-import { oldtown } from './oldtown.js'
-import { valley } from './valley.js'
 import { natas } from './natas.js'
 import { cockpit } from './cockpit.js'
 import { makeRush } from './rush.js'
 import { particles } from './particles.js'
 import { pose } from './ride.js'
-import { clamp } from './utils.js'
+import { title } from './title.js'
+import { clamp, pacer, smooth } from './utils.js'
 
 // Exposure for the travel blur, a little shorter than one 60 Hz frame.
 const shutter = 1 / 240
 
-// Scenery by course id. A course is built the first time somebody rides it.
-const builders = { porto: oldtown, douro: valley }
+// Scenery by course id. It is loaded and built when somebody rides there.
+const builders = {
+  porto: async (...on) => (await import('./oldtown.js')).oldtown(...on),
+  douro: async (...on) => (await import('./valley.js')).valley(...on),
+  newyork: async (...on) => (await import('./newyork.js')).newyork(...on),
+  kyoto: async (...on) => (await import('./kyoto.js')).kyoto(...on),
+}
+// Gives back what a scenery holds on the graphics card. Its materials are graphs
+// of nodes, so their pictures are found by walking through them.
+function clear(group) {
+  const seen = new Set()
+  const walk = (node) => {
+    if (seen.has(node)) return
+    seen.add(node)
+    if (node.value?.isTexture) node.value.dispose()
+    node.getChildren().forEach(walk)
+  }
+  group.traverse((object) => {
+    object.dispose?.()
+    object.geometry?.dispose()
+    const { material } = object
+    if (!material || seen.has(material)) return
+    seen.add(material)
+    for (const value of Object.values(material)) {
+      if (value?.isTexture) value.dispose()
+      else if (value?.isNode) walk(value)
+    }
+    material.dispose()
+  })
+}
 
 export async function createView(renderer) {
   const scene = new T.Scene()
@@ -37,16 +64,41 @@ export async function createView(renderer) {
   sun.shadow.bias = -0.00014
   Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 25, bottom: -25, near: 1, far: 150 })
   sun.shadow.camera.updateProjectionMatrix()
-  const stages = new Map()
-  let stage
-  async function setCourse(course) {
-    if (!stages.has(course.id)) {
+  let stage = null
+  const opening = title()
+  // `signal` calls the building off, for somebody who picks another place meanwhile.
+  async function setCourse(course, signal, report = () => {}) {
+    if (stage?.id !== course.id) {
+      // One place at a time. Four of them would fill the memory of a phone.
+      if (stage) {
+        scene.remove(stage.group)
+        clear(stage.group)
+        stage = raised = null
+      }
+      // On a slow line the pictures of a place take longer than all the building. Nobody
+      // knows beforehand how many there are, so each one goes a quarter of the way left.
+      let ahead = 1,
+        done = 0
+      const tell = () => report(0.6 * (1 - ahead) + 0.4 * done)
+      T.DefaultLoadingManager.onProgress = () => {
+        ahead *= 0.75
+        tell()
+      }
+      const pause = pacer(signal, (share) => {
+        done = share
+        tell()
+      })
       const group = new T.Group()
-      stages.set(course.id, { group, ...(await builders[course.id](group)) })
+      try {
+        const built = await builders[course.id](group, pause)
+        group.add(opening.raise(course, built.letters))
+        stage = { id: course.id, group, ...built }
+      } catch (e) {
+        clear(group)
+        throw e
+      }
       scene.add(group)
     }
-    stage = stages.get(course.id)
-    for (const each of stages.values()) each.group.visible = each === stage
     optics.setSky(stage.sky)
     // Open country is seen much further than the streets of the old town.
     scene.fogNode = stage.fog ?? null
@@ -65,7 +117,9 @@ export async function createView(renderer) {
   const optics = makeRush(renderer, scene, camera, handlebars.scene, handlebars.camera)
   const { event, update: stir } = particles(renderer, scene)
   const bake = natas(scene)
-  let clock = 0
+  let clock = 0,
+    // When the opening picture appeared.
+    raised = null
   const sunlight = new T.Vector3()
   // The shutter follows the steady head path. Stair chatter shakes the view
   // but would only flicker the streaks from one frame to the next.
@@ -79,12 +133,12 @@ export async function createView(renderer) {
   const place = (m, [x, y, z, pitch, yaw, roll]) =>
     m.compose(spot.set(x, y, z), turn.setFromEuler(angle.set(pitch, yaw, roll, 'YXZ')), unit)
   let last = null
-  function travel(race, held) {
-    const r = race.player
-    if (last?.player !== r) {
+  // `who` moves: the rider by the clock of the race, or the camera ahead of it by its own.
+  function travel(who, time, held) {
+    if (last?.who !== who) {
       flow.identity()
-    } else if (race.time > last.time) {
-      const k = Math.min(shutter / (race.time - last.time), 3)
+    } else if (time > last.time) {
+      const k = Math.min(shutter / (time - last.time), 3)
       if (Math.hypot(held[0] - last.held[0], held[1] - last.held[1], held[2] - last.held[2]) > 12) flow.identity()
       else {
         place(steady, held)
@@ -95,14 +149,31 @@ export async function createView(renderer) {
         flow.copy(earlier).invert().premultiply(steady)
       }
     } else return
-    last = { player: r, time: race.time, held }
+    last = { who, time, held }
   }
 
-  const draw = (race, options, w, h, dt) => {
+  // Every quality has shaders of its own. After a change, all that comes into view
+  // later is drawn as a speck once more. Otherwise the ride would stop for each of them.
+  let fresh = false
+  const change = (kind) => {
+    if (!stage.kind || stage.kind === kind) return
+    stage.group.userData.prime?.()
+    stage.kind = kind
+    fresh = true
+  }
+  const kindOf = (race, options) =>
+    [options.lean ? 'lean' : options.quality === 'low' ? 'low' : 'rich', renderer.shadowMap.enabled, !!race.basket].join()
+
+  // Puts everything in its place for one picture. Returns the light for the optics.
+  // `all` puts the bars and a number there as well, which otherwise come on the way to the line.
+  const arrange = (race, options, w, h, dt, all = false) => {
     const { point, route, curve } = race.course
     const r = race.player,
       s = r.s,
       p = route(s)
+    // Before the ride: 0 is the opening picture, 1 the view of the rider at the line.
+    const { approach = 1 } = race
+    const filming = approach < 1
     const shake = options.shake ? 1 : 0
     const rider = pose(r, options.shake)
     const { tuck, bank, reach, pull, push } = rider
@@ -134,7 +205,14 @@ export async function createView(renderer) {
     camera.fov = 76 + rider.fov + (w < h ? 10 : 0)
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
-    travel(race, [pos[0], height, pos[2], pitch, -yaw, bank])
+    opening.show(w, h, filming, s, fresh || all)
+    raised = filming ? (raised ?? clock) : null
+    if (filming) {
+      opening.film(camera, w, h, approach, clock - raised, race.pull)
+      const { x, y, z } = camera.position
+      travel(stage, clock, [x, y, z, camera.rotation.x, camera.rotation.y, camera.rotation.z])
+    } else travel(r, race.time + race.after, [pos[0], height, pos[2], pitch, -yaw, bank])
+    if (!fresh && !all) opening.count(race.course, s, race.count ?? 0)
 
     if (stage.weather) stage.weather({ sun, sunlight, bounce, lamp }, light, camera.position.y, clock)
     else {
@@ -154,17 +232,108 @@ export async function createView(renderer) {
       lamp.intensity = tunnel * 74
     }
     sun.target.position.fromArray(point(s + 10))
+    if (filming) sun.target.position.lerp(spot.fromArray(opening.focus), 1 - smooth(0.3, 0.9, approach))
     sun.position.copy(sun.target.position).add(sunlight)
     lamp.position.fromArray(point(s + 0.42, r.x, 1.03))
     lamp.target.position.fromArray(point(s + 6.5, r.x * 0.42 + r.steer * 0.6, 0.08))
     stage.update(camera, s, light, clock, options)
     const steer = clamp(0.155 * r.steer + curve(s) * 1.05 - 0.19 * kick, -0.32, 0.32)
     handlebars.update(r, camera.aspect, shake, steer, buzz + pedal, rider, light, yaw)
+    // The bars rise into the picture as the camera comes down to the rider.
+    handlebars.scene.visible = all || approach > 0.4
+    if (!all) handlebars.camera.position.y += 0.75 * (1 - smooth(0.4, 1, approach))
+    // Lamplight and neon fall on the rider as well.
+    stage.lamps?.(handlebars.lamps, light, yaw, clock)
     const wall = r.wallSide * Math.max(0, 1 - r.clearance / 0.8) * r.rush
     clock += Math.min(dt, 0.05)
-    stir(dt, race, camera, light, options)
-    bake(race, clock)
-    optics(options, flow, { dusk, tunnel, shade, wall, clock })
+    stir(dt, race, camera, light, options, fresh)
+    bake(race, clock, fresh)
+    fresh = false
+    return { ...light, wall, clock }
   }
-  return { draw, event, setCourse }
+  const draw = (race, options, ...rest) => {
+    change(kindOf(race, options))
+    optics(options, flow, arrange(race, options, ...rest))
+  }
+  // Nobody can ask ahead for the shaders of the shadows and of the effects. They are made
+  // when a picture needs them, one after the other, and that took longer than all the
+  // rest. So the first picture is gone through once without drawing anything, only to put
+  // on order what it is going to need.
+  async function order(paint, report) {
+    const pipelines = renderer._pipelines,
+      orders = []
+    let made = 0
+    const get = pipelines.getForRender
+    pipelines.getForRender = (object) => get.call(pipelines, object, orders)
+    pipelines.isReady = () => false
+    try {
+      paint()
+    } finally {
+      delete pipelines.getForRender
+      delete pipelines.isReady
+    }
+    await Promise.all(orders.map((one) => one.then(() => report(++made / orders.length))))
+    // The next picture is another one, even if the page has not been painted meanwhile.
+    renderer._nodes.nodeFrame.update()
+  }
+  // WebGL hands a shader to the graphics card when something is first drawn with it, and
+  // the whole browser stands still meanwhile: two seconds for all of them. So there are
+  // only a few new ones in each picture, and the page has its turn in between.
+  async function introduce(paint, report) {
+    const pipelines = renderer._pipelines,
+      known = new Set()
+    const { isReady } = pipelines
+    let room,
+      more,
+      ahead = 1
+    pipelines.isReady = (object) => {
+      if (!isReady.call(pipelines, object)) return false
+      const { vertexProgram, fragmentProgram } = pipelines.get(object).pipeline
+      const shader = vertexProgram.id + ' ' + fragmentProgram.id
+      if (known.has(shader)) return true
+      more ||= !room
+      if (!room) return false
+      room--
+      known.add(shader)
+      return true
+    }
+    try {
+      do {
+        more = false
+        room = 6
+        paint()
+        renderer._nodes.nodeFrame.update()
+        await renderer.backend.utils._clientWaitAsync()
+        report(1 - (ahead *= 0.8))
+      } while (more)
+    } finally {
+      delete pipelines.isReady
+    }
+  }
+  // The first picture of a place. Its shaders are built side by side while the page
+  // goes on. Drawn right away, it would wait for one after the other. A retry finds
+  // them all there and must not lose a frame here, or the title would flash up.
+  const prepare = async (race, options, w, h, dt, report = () => {}) => {
+    const kind = kindOf(race, options)
+    if (stage.kind === kind) return false
+    change(kind)
+    await stage.gather?.(race.player.s)
+    const light = arrange(race, options, w, h, dt, true)
+    // Some places have shaders of their own to make first.
+    let own = 0
+    const ready = await stage.prepare?.(renderer, scene, camera, options, (share) => report((own = 0.3) * share))
+    await optics.prepare(options, (share) => report(own + (0.7 - own) * share))
+    ready?.()
+    const { needsUpdate } = sun.shadow
+    const paint = () => optics(options, flow, light)
+    await order(paint, (share) => report(0.7 + 0.15 * share))
+    if (!renderer.backend.isWebGPUBackend) await introduce(paint, (share) => report(0.85 + 0.15 * share))
+    const first = arrange(race, options, w, h, 0)
+    // Some shadows are drawn once only, and so far there was nothing to see of them.
+    sun.shadow.needsUpdate ||= needsUpdate
+    optics(options, flow, first)
+    stage.kind = kind
+    return true
+  }
+  return { draw, event, prepare, setCourse }
 }
