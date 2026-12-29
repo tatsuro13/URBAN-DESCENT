@@ -20,7 +20,9 @@ export class Spray {
     this.due[kind] += burst[kind] * strength * this.amount
   }
   // Steady sources in particles per second: a wet tyre, a grip dragging along
-  // the wall and grit shaken out of the stairs. A crash stops all three.
+  // the wall, and grit shaken out of the stairs or thrown by a tyre that slides
+  // wide in a bend, as long as there is room for it beside the bike. A crash
+  // stops them all.
   step(dt, r, riding = true) {
     const pace = Math.min(r.v / 16, 1.3)
     const rates = r.flight || !riding
@@ -28,7 +30,7 @@ export class Spray {
       : [
           (r.wet === 1 ? 3200 : r.wet > 0.5 ? 520 * r.wet : 0) * pace,
           r.clearance < 0.004 ? 480 * pace : 0,
-          r.stairs ? 130 * pace : 0,
+          (r.stairs ? 130 * pace : 0) + 800 * pace * Math.max(0, r.wide - 0.25) * Math.min(1, 2 * r.clearance),
           0,
         ]
     return this.due.map((waiting, kind) => {

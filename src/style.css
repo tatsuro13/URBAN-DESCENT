@@ -1073,6 +1073,29 @@ kbd + kbd {
   line-height: 1.1;
   white-space: nowrap;
 }
+/* It can be bright right behind the words: at a start stand the white letters of the place,
+   and New York is full of signs that shine. */
+:is(#cue, #status)::before {
+  content: '';
+  position: absolute;
+  inset: calc(-2.2 * var(--text)) calc(-4 * var(--text));
+  z-index: -1;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--ink) 46%, transparent) 40%,
+    color-mix(in srgb, var(--ink) 25%, transparent) 68%,
+    color-mix(in srgb, var(--ink) 6%, transparent) 90%,
+    transparent
+  );
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+:is([data-course='kyoto'], [data-course='porto']) .fresh :is(#cue, #status:not(:empty))::before {
+  opacity: 0.5;
+}
+[data-course='newyork'] #cue::before {
+  opacity: 1;
+}
 #cue svg {
   grid-row: 1 / 3;
   align-self: center;
@@ -1081,12 +1104,14 @@ kbd + kbd {
   filter: var(--around);
 }
 #cueText {
+  grid-area: 1 / 2;
   align-self: end;
   min-width: calc(6.6 * var(--text));
   font-size: calc(1.4 * var(--text));
   font-weight: 800;
 }
 #cueValue {
+  grid-area: 2 / 2;
   min-height: 1.1em;
   font-size: calc(2.7 * var(--text));
   font-weight: 900;
@@ -1102,6 +1127,32 @@ kbd + kbd {
 }
 #cue[data-kind='right'] :is(#cueText, #cueValue) {
   grid-column: 1;
+}
+/* What comes after this bend, where the distance stood. */
+#cueNext {
+  grid-area: 2 / 2;
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+  font-size: calc(1.2 * var(--text));
+  font-weight: 800;
+}
+#cue #cueNext svg {
+  font-size: calc(2.7 * var(--text));
+  stroke-width: 3.4;
+  transform: none;
+}
+#cue #cueNext.left svg {
+  transform: scaleX(-1);
+}
+#cue[data-kind='right'] #cueNext {
+  grid-column: 1;
+  justify-self: end;
+  /* So much is empty beside the arrow, but not beside a jump. */
+  margin-right: calc(-0.4 * var(--text));
+}
+#cue[data-kind='right'] #cueNext:has([href='#jump']) {
+  margin-right: 0;
 }
 #status {
   top: calc(var(--top) + 7.6 * var(--text));
@@ -1152,6 +1203,16 @@ kbd + kbd {
 /* On the lane, which is no wider than this between two banners. */
 #hints span + span {
   margin-left: 1.2em;
+}
+/* For whoever fell with the bars straight: only what turns them, and larger. */
+.straight #hints {
+  font-size: 1.6em;
+}
+.straight #hints span + span {
+  display: none;
+}
+.straight #touch > :first-child button:not(.down)::before {
+  background: color-mix(in srgb, var(--tape) 55%, transparent);
 }
 
 /* For thumbs: four plates of a controller that point where they take the bike, seen through
@@ -1247,7 +1308,7 @@ kbd + kbd {
   z-index: 2;
   width: min(37vw, 56cqh);
   height: auto;
-  top: 37%;
+  top: 44%;
   left: 21%;
   translate: -50% -50%;
   rotate: -4deg;
@@ -1319,9 +1380,10 @@ kbd + kbd {
     scale: 1.15;
   }
 }
+/* Below the sign, which has to be read right then. */
 @container (aspect-ratio < 1) {
   #hitArt {
-    top: 38%;
+    top: 62%;
     left: 26%;
     width: 51vw;
   }
@@ -1330,7 +1392,23 @@ kbd + kbd {
   }
   #hitArt.wreck {
     left: 50%;
+    top: 38%;
     width: 86vw;
+  }
+}
+@container (aspect-ratio >= 1) and (height < 560px) {
+  #hitArt {
+    top: 57%;
+    left: 31%;
+    width: 44cqh;
+  }
+  #hitArt.right {
+    left: 69%;
+  }
+  #hitArt.wreck {
+    top: 35%;
+    left: 50%;
+    width: 60cqh;
   }
 }
 
@@ -2309,6 +2387,14 @@ dialog:not([data-page='options']) #drawnBy {
   }
   .more {
     margin-block: 0 5px;
+  }
+  /* Clear of the row with the section, of what is collected and of the speed. */
+  #hitArt {
+    width: 46vw;
+  }
+  #hitArt.wreck {
+    top: 42%;
+    width: 76vw;
   }
   hgroup {
     margin-bottom: calc(11cqh - var(--tap));

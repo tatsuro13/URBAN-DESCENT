@@ -39,20 +39,31 @@ export function controls(riding) {
     control.drag = 0
     finger = null
   }
+  // The button that a finger holds, or none any more.
+  const hold = (id, el) => {
+    touches.get(id)?.classList.remove('down')
+    if (el) touches.set(id, el)
+    else touches.delete(id)
+    el?.classList.add('down')
+    gather()
+  }
   for (const el of document.querySelectorAll('[data-hold]')) {
     el.onpointerdown = (e) => {
       if (!riding()) return
       e.preventDefault()
       el.setPointerCapture(e.pointerId)
-      touches.set(e.pointerId, el)
-      el.classList.add('down')
-      gather()
+      hold(e.pointerId, el)
     }
-    el.onlostpointercapture = (e) => {
-      touches.delete(e.pointerId)
-      el.classList.remove('down')
-      gather()
+    // From one bend into the next nobody lifts the thumb. Whatever button of the pair it
+    // slides to is held then.
+    el.onpointermove = (e) => {
+      if (!touches.has(e.pointerId)) return
+      const pair = el.parentElement,
+        { left, right } = pair.getBoundingClientRect()
+      const under = pair.children[+(e.clientX > (left + right) / 2)]
+      if (under !== touches.get(e.pointerId)) hold(e.pointerId, under)
     }
+    el.onlostpointercapture = (e) => hold(e.pointerId)
     el.oncontextmenu = (e) => e.preventDefault()
   }
   return {

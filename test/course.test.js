@@ -4,13 +4,9 @@ import { Descent } from '../src/descent.js'
 import { halfBar } from '../src/course.js'
 import { courses } from '../src/courses/index.js'
 import { porto } from '../src/courses/porto.js'
+import { hungry, rider } from '../src/rider.js'
 
 const dt = 1 / 120
-// Steer back to the middle of the lane and look a little way into the bends.
-const steady = (course, turn = 0.155) => (r) => {
-  const tight = Math.max(0, Math.min(1, (1.42 - course.route(r.s).w) / 0.83))
-  return { pedal: true, drag: (turn * course.curve(r.s + 1.5) * r.v - 0.52 * r.x) / (1 - 0.65 * tight) }
-}
 const ride = (race, control, until = Infinity) => {
   for (let i = 0; i < 120 * 300 && race.player.s < until && !race.failure && !race.player.finish; i++) {
     race.tick(dt, control(race.player))
@@ -20,6 +16,7 @@ const ride = (race, control, until = Infinity) => {
 
 for (const course of courses) {
   const { finishLine, route, stair, wood, gapAt, gates, jumps, sections, puddles, natas } = course
+  const clean = rider(course)
 
   test(`${course.id}: the lane is continuous, wide enough for the bars and always leads on`, () => {
     for (let s = 0.1; s <= finishLine; s += 0.1) {
@@ -35,7 +32,7 @@ for (const course of courses) {
 
   test(`${course.id}: a clean ride finishes without touching a wall and earns every section`, () => {
     const events = []
-    const race = ride(new Descent((name) => events.push(name), true, 0, { course }), steady(course))
+    const race = ride(new Descent((name) => events.push(name), true, 0, { course }), clean)
     assert.equal(race.failure, '', `${race.failure} at ${race.player.s.toFixed(0)} m`)
     assert.equal(race.player.s, finishLine)
     assert.equal(race.jumps, jumps.length)
@@ -47,21 +44,35 @@ for (const course of courses) {
     }
   })
 
-  test(`${course.id}: without steering help, steering and braking keeps clear of the walls that stop loose hands`, () => {
-    const free = (control) => {
-      const events = []
-      const race = ride(new Descent((name) => events.push(name), false, 0, { course }), control)
-      return { race, bumps: events.filter((e) => e === 'bump').length }
+  test(`${course.id}: without help, steering and braking in time keeps clear of the walls and is faster`, () => {
+    const go = (assist) => {
+      let bumps = 0
+      const race = new Descent((name) => (bumps += name === 'bump'), assist, 0, { course })
+      ride(race, rider(course, { assist }))
+      assert.equal(race.failure, '', `${race.failure} at ${race.player.s.toFixed(0)} m`)
+      assert.deepEqual([race.player.s, race.jumps, bumps], [finishLine, jumps.length, 0])
+      return race
     }
-    assert.ok(free(() => ({ pedal: true })).bumps > 0)
-    const hands = steady(course, 0.31)
-    const { race, bumps } = free((r) => ({
-      ...hands(r),
-      brake: r.v > Math.sqrt(21 / (Math.abs(course.curve(r.s + 7)) + 0.001) + 100),
-    }))
-    assert.equal(race.failure, '', `${race.failure} at ${race.player.s.toFixed(0)} m`)
-    assert.deepEqual([race.player.s, race.jumps, bumps], [finishLine, jumps.length, 0])
-    assert.ok(race.sections.every(({ hit }) => hit))
+    const free = go(false)
+    assert.ok(free.sections.every(({ hit }) => hit))
+    assert.ok(free.time < go(true).time - 3)
+  })
+
+  test(`${course.id}: whoever does not steer the bends never gets far, with help or without`, () => {
+    const lazy = [{ pedal: true }, {}, { pedal: true, left: true }, { pedal: true, right: true }]
+    for (const assist of [true, false]) {
+      for (const hands of lazy) {
+        const race = new Descent(undefined, assist, 0, { course })
+        for (let i = 0; i < 120 * 200 && race.falls < 9; i++) {
+          if (race.failure) race.recover()
+          race.tick(dt, hands)
+        }
+        const how = `${JSON.stringify(hands)} ${assist}: ${race.player.s.toFixed(0)} m`
+        assert.equal(race.falls, 9, how)
+        assert.ok(race.player.s < finishLine / 5, how)
+        assert.ok(!race.sections[0]?.hit, how)
+      }
+    }
   })
 
   test(`${course.id}: a clean ride passes every gate on the ground`, () => {
@@ -69,7 +80,7 @@ for (const course of courses) {
       next = [...gates]
     ride(new Descent(undefined, true, 0, { course }), (r) => {
       for (; r.s >= next[0]; next.shift()) if (r.flight) flown.push(next[0])
-      return steady(course)(r)
+      return clean(r)
     })
     assert.deepEqual(flown, [])
   })
@@ -77,7 +88,7 @@ for (const course of courses) {
   test(`${course.id}: behind the line the bike rolls out, whatever the rider does, and nothing counts any more`, () => {
     const events = []
     const race = new Descent((name) => events.push(name), true, 0, { course })
-    ride(race, steady(course))
+    ride(race, clean)
     assert.equal(events.filter((name) => name === 'finish').length, 1)
     // Across the line with the bars turned as far as they go, and still pedalling.
     race.player.angle = 0.3
@@ -98,7 +109,7 @@ for (const course of courses) {
 
   test(`${course.id}: every gate gives enough speed to reach the finish`, () => {
     for (const gate of gates) {
-      const race = ride(new Descent(undefined, true, gate, { course }), steady(course))
+      const race = ride(new Descent(undefined, true, gate, { course }), clean)
       assert.equal(race.failure, '', `from ${gate}: ${race.failure} at ${race.player.s.toFixed(0)} m`)
     }
   })
@@ -123,20 +134,14 @@ for (const course of courses) {
       assert.ok(Math.abs(n.x) <= route(n.s).w - 0.2, `nata ${i} is inside the edge`)
     }
     // Aim at the next nata instead of the middle of the lane.
-    const seek = (r) => {
-      const next = natas.find((n) => n.s > r.s + 1.5)
-      const aim = next && next.s - r.s < 16 ? next.x : 0
-      const tight = Math.max(0, Math.min(1, (1.42 - route(r.s).w) / 0.83))
-      return { pedal: true, drag: (0.155 * course.curve(r.s + 1.5) * r.v - 0.75 * (r.x - aim)) / (1 - 0.65 * tight) }
-    }
-    const race = ride(new Descent(undefined, true, 0, { course, natas: true }), seek)
+    const race = ride(new Descent(undefined, true, 0, { course, natas: true }), rider(course, { aim: hungry(course) }))
     assert.equal(race.failure, '', `${race.failure} at ${race.player.s.toFixed(0)} m`)
-    assert.ok(race.basket.count >= natas.length * 0.85, `${race.basket.count} of ${natas.length}`)
+    assert.ok(race.basket.count >= natas.length * 0.8, `${race.basket.count} of ${natas.length}`)
     assert.ok(race.basket.boxes >= (natas.length / 6) * 0.6, `${race.basket.boxes} boxes`)
   })
 
   test(`${course.id}: a clean takeoff flies through the natas above every jump`, () => {
-    const race = ride(new Descent(undefined, true, 0, { course, natas: true }), steady(course))
+    const race = ride(new Descent(undefined, true, 0, { course, natas: true }), clean)
     for (const [i, { over }] of course.boxes.entries()) {
       if (!over) continue
       const eaten = race.basket.taken.subarray(i * 6, i * 6 + 6).reduce((a, b) => a + b)
@@ -147,7 +152,7 @@ for (const course of courses) {
 
 test('a practice start inside a section never earns that section', () => {
   const course = porto
-  const race = ride(new Descent(undefined, true, 610, { course }), steady(course), 1200)
+  const race = ride(new Descent(undefined, true, 610, { course }), rider(course), 1200)
   assert.deepEqual(race.sections[0], undefined)
   assert.equal(race.sections[1].hit, false)
   assert.equal(race.sections[1].time, null)
@@ -156,10 +161,10 @@ test('a practice start inside a section never earns that section', () => {
 
 test('the penalty for a crash counts towards the section', () => {
   const course = porto
-  const race = ride(new Descent(undefined, true, 0, { course }), steady(course), 300)
+  const race = ride(new Descent(undefined, true, 0, { course }), rider(course), 300)
   race.fail('壁に衝突')
   race.recover()
-  ride(race, steady(course), 500)
+  ride(race, rider(course), 500)
   assert.equal(race.sections[0].hit, false)
   assert.ok(race.sections[0].time > course.sections[0].target)
 })

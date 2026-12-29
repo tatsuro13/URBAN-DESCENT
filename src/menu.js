@@ -32,7 +32,7 @@ export function menus({ settings, act, now, turned }) {
   }
   function refresh() {
     const { unit, meaning, name } = treatOf(picked())
-    $('treatRule').textContent = `${name}は6${unit}で1箱`
+    $('treatRule').textContent = `${name}は6${unit}で1箱。`
     $('treatNote').textContent = `${meaning}${name}集めでは、`
     for (const id of ['assist', 'showHud', 'volume', 'shake']) $(id).checked = settings[id]
     for (const radio of qualities) radio.checked = radio.value === settings.quality
@@ -41,7 +41,7 @@ export function menus({ settings, act, now, turned }) {
     $('assist').disabled = busy
     $('assistNote').textContent = busy
       ? 'レース中は切り替えられません。'
-      : '曲がる前に自動で減速。記録はオンとオフで別々。'
+      : '自動で減速し、切りすぎを抑えます。記録は別々。'
   }
   // `lines` are what one can press: a label, what happens, and what else the button needs.
   function show(next, title, lines, focus = 0, caption = '') {

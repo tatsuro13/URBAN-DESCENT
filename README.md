@@ -10,7 +10,7 @@ A first-person downhill mountain bike game for the browser. Four rides, each wit
 
 Download [Urban-Descent.html](./Urban-Descent.html) using **Download raw file** on GitHub. Open the saved file in a browser with WebGPU or WebGL 2. The game uses WebGPU when the browser offers it and falls back to WebGL 2 otherwise. The file includes the game, artwork, and fonts, so you can play without a server or internet connection.
 
-The menus are in Japanese. Click **レース開始** (Start Race) or press **Enter**. The camera flies from the start screen down to your handlebars while the numbers 3, 2, 1 rise out of the lane. Hold **↑** to pedal. You may press it during the countdown already.
+The menus are in Japanese. Click **レース開始** (Start Race) or press **Enter**. The camera flies from the start screen down to your handlebars while the numbers 3, 2, 1 rise out of the lane. Hold **↑** to pedal, which you may do during the countdown already, and steer into every bend with **←** and **→**.
 
 The name of the place on the start screen stands in the course itself. The white line below it is the profile of the course, from the start at the top left to the finish at the bottom right. The same line fills with light while a course loads, carries you as a yellow dot during the race, and opens into the results at the end. **Esc** leads back from the loading to the start screen.
 
@@ -54,6 +54,23 @@ To try the last jump right away, select **区間練習 → ドウロ川越え** 
 
 The narrowest alley is 1.18 m wide. With an 86 cm handlebar, riding down the center leaves just 16 cm on either side. Use short steering inputs on the stairs. Line up early and pedal into the first jump at 110 m. You cannot steer in midair.
 
+## Riding the bends
+
+The bike does not turn by itself. A bend pulls it outwards, and the faster you ride, the harder it pulls. Hold it in the lane by steering into the bend:
+
+- Too little, and the bike runs wide with dust flying from the tire. The first touch of the outer wall is a warning. If your hands have not moved 0.45 seconds later, you crash. A fast hit is a crash at once.
+- Too much, and the bike cuts to the inside.
+- An arrow at the top of the screen announces every bend that takes more than a touch of the bars, also one that waits behind a landing. It stays until you are through. If another bend or a jump follows at once, its sign stands small below.
+
+Holding **↑** alone does not get you to the finish on any course. **カーブ補助** (cornering assist) in settings makes the riding easier, but it never steers for you:
+
+| | On (default) | Off |
+| --- | --- | --- |
+| Steering | You | You |
+| Braking for a bend | Automatic | You |
+| Steering too far | Softened | Takes you to the inside quickly |
+| A run without mistakes | 2:09 to 2:14 | 2:02 to 2:07 |
+
 ## Modes
 
 **タイムアタック** (time trial) is a race against your best time. Each course is divided into sections with a target time. Meet a target and that part of the line turns yellow. The yellow parts add up over several runs. The start screen shows the time to beat at the end of the line: the goal for the whole course, or your best time once you have one.
@@ -69,7 +86,7 @@ Both modes keep separate records for each course and assist setting.
 - Puddles from the last rain mirror the houses, lamps and sky. Riding through one throws up spray, but it never changes your speed or line.
 - **BAM!** marks a glancing hit on the side where a grip clipped the wall, and sparks fly from the grip. A harder hit shows **KRAK!**. You lose speed and the bike kicks away from that side.
 - **CRASH!** costs three seconds. After about a second you are back at the last gate, or at the start if you had not reached one, and the clock runs on.
-- The timing gates, between 24 and 28 on each course, compare your splits with your best run. A negative split means you are ahead. Cornering assist is on by default, and each assist setting has its own personal best.
+- The timing gates, between 24 and 28 on each course, compare your splits with your best run. A negative split means you are ahead.
 - For a close pass, ride within 14 cm of a wall at over 46.8 km/h without touching it. Each 20 m section can count once per run.
 - At the finish the clock stops, the run is saved, and the bike rolls out in front of the crowd. The results open a second later. **Enter** opens them at once.
 
@@ -77,7 +94,7 @@ Both modes keep separate records for each course and assist setting.
 
 | Action | Keyboard | Touch |
 | --- | --- | --- |
-| Steer | ← / → or A / D | Tap the arrows, or drag on the left side |
+| Steer | ← / → or A / D | Hold an arrow and slide to the other, or drag on the left side |
 | Pedal | ↑ or W | Hold 加速 |
 | Brake | ↓, S or Space | Hold 減速 |
 | Jump | Automatic at ramps | Automatic at ramps |
@@ -88,7 +105,7 @@ Both modes keep separate records for each course and assist setting.
 
 The button with the sliders opens settings, and the question mark lists the controls. Choose **グラフィック → 軽量** for lower graphics quality, or turn off **カメラの揺れ** to reduce camera motion. The camera also starts in reduced-motion mode when your system requests it. Use the speaker button or **効果音** in settings to turn all sound effects on or off. **描画方式** in settings shows whether the game is drawing with WebGPU or WebGL 2.
 
-Settings and personal bests stay in the browser. Records for the former 2.4 km course are preserved separately from the new times. The offline file and each hosted address keep separate records.
+Settings and personal bests stay in the browser. Records from earlier versions, in which the bike took the bends by itself, cannot be compared with yours. They stay in the saved data, but the game no longer shows them. The offline file and each hosted address keep separate records.
 
 ## Deploy to Cloudflare
 
@@ -158,7 +175,7 @@ Open the URL printed by Vite. Add `?renderer=webgl` to the address to force the 
 
 | Command | Purpose |
 | --- | --- |
-| `npm test` | Test all four courses, physics, recovery, practice, sections, natas, records, puddles, spray, camera, directions, lights, muting, timing, the loading, the profile line, the typeface, and what the page tells search engines and social networks. |
+| `npm test` | Test all four courses, physics, steering, recovery, practice, sections, natas, records, puddles, spray, camera, directions, lights, muting, timing, the loading, the profile line, the typeface, and what the page tells search engines and social networks. |
 | `npm run build` | Generate the static site in `dist/`. |
 | `npm run preview` | Serve the latest production build locally. |
 | `npm run standalone` | Rebuild `Urban-Descent.html` after changing the game. |
@@ -166,15 +183,16 @@ Open the URL printed by Vite. Add `?renderer=webgl` to the address to force the 
 ## How it works
 
 - [A course](./src/course.js) is built from a [plan](./src/courses/) of turns, widths, slopes, jumps, gates and natas. Physics, scenery and the [profile line](./src/profile.js) all read the same path.
-- [The simulation](./src/descent.js) updates the bike at 120 steps per second. The physics are tuned for gameplay.
+- [The simulation](./src/descent.js) updates the bike at 120 steps per second. The physics are tuned for gameplay. In a bend it compares what the bend takes of the handlebars, curvature times speed squared, with what the rider gives.
+- [A rider without mistakes](./src/rider.js) rides the courses in the tests, and shows the scenery of Kyoto how high people fly over it.
 - [Three.js rendering](./src/render.js) draws the city and bike with the WebGPU renderer and falls back to WebGL 2. If the GPU device is lost, the game returns to the title with a new canvas.
 - [The camera optics](./src/rush.js) run as one node pipeline: a depth-based motion blur that streaks nearby walls and keeps the distant city sharp, a glow around lamps and windows, the film grade, and dithering. WebGPU smooths edges with 4× multisampling. WebGL 2 multisamples only the handlebars and applies FXAA to the road.
-- [Particles](./src/particles.js) for water, sparks and dust are moved by a compute shader, and [the emitter](./src/spray.js) decides how many each splash, scrape or landing throws. WebGL 2 runs the same code with a quarter of the particles.
+- [Particles](./src/particles.js) for water, sparks and dust are moved by a compute shader, and [the emitter](./src/spray.js) decides how many each splash, scrape, slide or landing throws. WebGL 2 runs the same code with a quarter of the particles.
 - [The puddles](./src/puddles.js) darken the paving. The optics pass then follows each reflected ray through the depth buffer to find what the water mirrors.
 - [The cockpit](./src/cockpit.js) and [camera](./src/view.js) respond to steering, speed, and landings. The [rider pose](./src/ride.js) controls weight transfer, arm extension and fork compression. [Porto](./src/oldtown.js) with its [riverfront](./src/river.js), [the valley](./src/valley.js), [New York](./src/newyork.js) and [Kyoto](./src/kyoto.js) use batched geometry built in seeded [blocks](./src/stage.js) ahead of the rider. The browser only loads the scenery of the course you ride.
 - [The start screen](./src/title.js) is the course itself, seen from an [opening view](./src/openings/). A photograph of that very view stands in the page until the course is built [behind the scenes](./src/backstage.js), then the live picture takes its place. The letters are [outlines](./src/outlines.js) of the interface typeface with a front, a back and sides.
 - [The loading](./src/view.js) builds the scenery in small tasks and orders all shaders side by side before the first picture, so the page never stands still and nothing is left to compile during the ride.
-- [The instruments](./src/instruments.js) show speed, clock and what comes next from the same path used by the simulation. Route notes switch to a flight timer in midair.
+- [The instruments](./src/instruments.js) show speed, clock and what comes next from the same path used by the simulation. In midair the route notes switch to a flight timer, unless a bend waits behind the landing.
 - [Web Audio](./src/audio.js) generates wind, freewheel, braking, and impact sounds, and the [short sounds of a place](./src/calls.js) such as a train on the viaduct or a temple bell. In midair the tires fall silent, and the wind continues until touchdown.
 - [The game loop](./src/main.js) handles input, timing, and saved records.
 

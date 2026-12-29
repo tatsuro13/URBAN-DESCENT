@@ -8,6 +8,18 @@ const gaze = (course, s, pitch) =>
 // Seconds from the line until the bike stands. At 135 km/h that takes 32 m of the run-out.
 const rollOut = 1.7
 
+// A bend has to be ridden: it pulls outwards with curve · v², and at this pull (in m/s²) it
+// takes the bars turned all the way.
+export const grip = 32
+// How far the bike turns across the lane, in radians, for all that the bars can give:
+// outwards when that is missing in a bend, and to the side of the rider when it is too much.
+// The help softens a hand that turns too far, but it turns the bars for nobody.
+const wide = 0.3,
+  swerve = 0.25,
+  helped = 0.15
+// Seconds that a rider may scrape along the outside of a bend before turning the bars.
+const mercy = 0.45
+
 export class Descent {
   constructor(emit = () => {}, assist = true, start = 0, { course = porto, natas = false } = {}) {
     const { gates, sections } = course
@@ -48,6 +60,9 @@ export class Descent {
       vy: 0,
       lean: 0,
       steer: 0,
+      // The curve that the bike follows, and the share of the bend that nobody steers.
+      arc: 0,
+      wide: 0,
       travel: 0,
       pedal: false,
       air: 0,
@@ -113,6 +128,13 @@ export class Descent {
     this.time += 3
     this.restartAt(this.course.gates[this.firstGate + this.splits.length - 1] || 0)
   }
+  // Why the bike met the wall on this side. On the outside of a bend the bars were turned
+  // too late or not at all, unless the bend took more than they have.
+  blame(side, need) {
+    const { steer } = this.player
+    if (need * side > -0.1) return steer * side > 0.1 ? 'ハンドルの切りすぎ' : '壁に衝突'
+    return steer * side < -0.3 && Math.abs(need) > 0.95 ? 'スピードの出しすぎ' : 'カーブの外側に衝突'
+  }
   fail(reason) {
     this.failure = reason
     this.falls++
@@ -148,33 +170,39 @@ export class Descent {
     r.load += (Number(r.brake) - r.load) * (1 - Math.exp(-dt * 9))
     r.pedal = ground && !!input.pedal && !r.brake
     r.stairs = ground && stair(s)
+    // What the bend takes of the bars, and how much of that the rider gives. Behind the line
+    // the bike finds its way alone.
+    const need = (turn * v * v) / grip
+    const give = over ? need : r.steer
+    const share = need ? clamp(give / need, 0, 1) : 0
+    const held = need * share
+    const drift = (give - held) * (this.assist ? helped : swerve) - (need - held) * wide
+    r.arc = turn * share
+    r.wide = ground ? Math.abs(need - held) : 0
     const power = r.pedal ? Math.min(8.4, 42 / (v + 1)) : 0
-    const rolling = 0.18 + (r.stairs ? 0.35 : 0.02) + 0.75 * Math.abs(r.steer)
+    const rolling = 0.18 + (r.stairs ? 0.35 : 0.02) + 2.5 * Math.abs(drift)
     const slope = gradient(s)
     const accel = (9.81 * slope) / Math.hypot(slope, 1) + power - rolling - braking * 15.5
     const drag = this.course.drag(s)
     r.v = clamp(v + dt * ((ground ? accel : 0) - drag * v * v), 0, limit)
     if (over) r.v = Math.max(0, v - (dt * this.pace) / rollOut)
     if (ground && slope < -0.02 && r.v < 0.15 && !r.brake) return this.fail('飛距離不足')
-    // Resolve the rider's actual yaw relative to the course tangent. A tight
-    // bend consumes available grip. Airborne steering cannot change the path.
+    // The heading against the direction of the lane. Small inputs in an alley steer in
+    // centimetres rather than whole lanes, and airborne steering cannot change the path.
     const tight = clamp((1.42 - pos.w) / 0.83, 0, 1)
-    const grip = Math.min(1, (this.assist ? 21 : 16) / Math.max(0.05, Math.abs(turn) * v * v))
-    const auto = this.assist ? 0.63 : 0.5
-    // Small inputs in the alley steer in centimetres rather than whole lanes.
-    const gain = (this.assist ? 0.285 : 0.37) * (1 - 0.65 * tight)
-    const centre = this.assist ? 0.115 + 0.075 * tight : 0.06 + 0.06 * tight
-    const desired = r.steer * gain - clamp(x * centre, -0.2, 0.2)
-    if (ground) r.angle += (desired - r.angle) * (1 - Math.exp(-dt * (this.assist ? 10.5 : 8.5)))
+    const centre = clamp(x * (0.06 + 0.06 * tight), -0.2, 0.2)
+    const desired = drift * (1 - 0.65 * tight) - centre
+    if (ground) r.angle += (desired - r.angle) * (1 - Math.exp(-dt * 10))
     const ds =
       (r.v * dt * Math.cos(r.angle)) / (ground ? Math.hypot(slope, 1) : 1) / Math.max(0.72, 1 - x * turn)
     r.s += ds
     const next = route(r.s)
-    r.angle = clamp(r.angle - (next.a - pos.a) * (1 - (ground ? auto * grip : 0)), -0.84, 0.84)
+    if (!ground) r.angle -= next.a - pos.a
+    r.angle = clamp(r.angle, -0.84, 0.84)
     r.vx = Math.sin(r.angle) * r.v
     r.x += r.vx * dt
     r.travel += r.v * dt
-    const lean = clamp(-0.4 * r.steer * dtSpeed - turn * v * v * 0.031, -0.61, 0.61)
+    const lean = clamp(-0.4 * r.steer * dtSpeed - r.arc * v * v * 0.031, -0.61, 0.61)
     r.lean += (lean - r.lean) * (1 - Math.exp(-dt * 8))
     // The torso follows the bike with a delay. Keep this at the physics rate.
     r.shoulder += (r.lean - r.shoulder) * (1 - Math.exp(-dt * 5.4))
@@ -197,6 +225,8 @@ export class Descent {
       const launch = Math.atan(jump.rise / 3)
       r.vy = r.v * Math.sin(launch)
       r.v *= Math.cos(launch)
+      // The ramp straightens the bike a little.
+      r.angle /= 2
       r.y = route(jump.lip).y
       this.jumps++
       this.emit('jump')
@@ -240,16 +270,21 @@ export class Descent {
       r.x = side * maxX
       r.strikeSide = side
       if (r.flight) return this.fail('着地コースを外れました')
-      if (!over && speed > (this.assist ? 4.35 : 3.9)) return this.fail('壁に衝突')
-      // Treat sustained rubbing as one impact and a continuous drag force.
-      const fresh = this.time - this.lastStrike > 0.6
-      r.angle = -side * Math.min(0.085, 0.023 + speed * 0.012)
-      r.x -= side * 0.018
-      r.v *= fresh ? clamp(0.91 - speed * 0.039, 0.74, 0.91) : 0.976
-      if (fresh) {
+      const since = this.time - this.lastStrike
+      const asleep = -side * need > 0.15 && -side * r.steer < 0.1 && since > mercy && since <= 0.6
+      if (!over && (speed > 4.2 || asleep)) return this.fail(this.blame(side, need))
+      // One impact throws the bike off the wall. If it comes straight back it slides along,
+      // and the wall does no more than hold it back.
+      if (since > 0.6) {
+        r.angle = -side * Math.min(0.085, 0.023 + speed * 0.012)
+        r.x -= side * 0.018
+        r.v *= clamp(0.91 - speed * 0.039, 0.74, 0.91)
         r.kick = clamp(0.47 + speed * 0.23, 0.5, 1.2)
         this.lastStrike = this.time
         this.emit('bump', side)
+      } else {
+        r.angle = 0
+        r.v *= Math.exp(-dt / 5)
       }
     } else if (
       r.clearance < 0.14 &&

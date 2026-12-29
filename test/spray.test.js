@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Spray, WATER, SPARK, DUST } from '../src/spray.js'
 
-const rider = (state) => ({ v: 18, wet: 0, clearance: 0.4, wallSide: 1, stairs: false, flight: false, ...state })
+const ordinary = { v: 18, wet: 0, wide: 0, clearance: 0.4, wallSide: 1, stairs: false, flight: false }
+const rider = (state) => ({ ...ordinary, ...state })
 const total = (spray, kind, seconds, fps, state) => {
   let sum = 0
   for (let i = 0; i < seconds * fps; i++) sum += spray.step(1 / fps, rider(state))[kind].count
@@ -37,12 +38,14 @@ test('the stream from a wet tyre follows time, not the frame rate', () => {
   assert.ok(Math.abs(slow - fast) <= slow * 0.02)
 })
 
-test('stairs raise dust, a scraped wall throws sparks and the air holds neither', () => {
+test('stairs and a tyre that slides wide raise dust, a scraped wall throws sparks and the air holds neither', () => {
   const amount = (kind, state) => total(new Spray(6000), kind, 0.5, 60, state)
   assert.ok(amount(DUST, { stairs: true }) > 0)
+  assert.ok(amount(DUST, { wide: 0.8 }) > amount(DUST, { wide: 0.5 }))
+  assert.equal(amount(DUST, { wide: 0.2 }), 0)
   assert.ok(amount(SPARK, { clearance: 0 }) > 0)
   assert.equal(amount(SPARK, {}) + amount(DUST, {}) + amount(WATER, {}), 0)
-  const state = { stairs: true, clearance: 0, wet: 1, flight: true }
+  const state = { stairs: true, clearance: 0, wet: 1, wide: 0.8, flight: true }
   assert.equal(amount(SPARK, state) + amount(DUST, state) + amount(WATER, state), 0)
 })
 

@@ -61,7 +61,7 @@ export function particles(renderer, scene) {
 
   const spot = instancedArray(size, 'vec4') // position, age
   const speed = instancedArray(size, 'vec4') // velocity, life
-  const trait = instancedArray(size, 'vec4') // kind, size, seed
+  const trait = instancedArray(size, 'vec4') // kind, size, seed, body
 
   const span = uniform(0)
   const stride = uniform(0)
@@ -70,6 +70,8 @@ export function particles(renderer, scene) {
   const across = uniform(new T.Vector3())
   const ground = uniform(new T.Vector3())
   const normal = uniform(new T.Vector3(0, 1, 0))
+  // Metres from the tyre to where dust has to stop, to the left and to the right.
+  const walls = uniform(new T.Vector2(1, 1))
   const slots = launch.map((range) => ({
     range,
     start: uniform(0, 'uint'),
@@ -78,6 +80,8 @@ export function particles(renderer, scene) {
     pace: uniform(0),
     power: uniform(1),
     side: uniform(0),
+    // How thick a grain of dust is.
+    body: uniform(1),
   }))
 
   const move = Fn(() => {
@@ -90,7 +94,7 @@ export function particles(renderer, scene) {
     const pick = ([a, b], n) => mix(float(a), float(b), dice(n))
     const fresh = float(0).toVar()
 
-    slots.forEach(({ range, start, count, origin, pace, power, side }, kind) => {
+    slots.forEach(({ range, start, count, origin, pace, power, side, body }, kind) => {
       If(instanceIndex.add(uint(size)).sub(start).mod(uint(size)).lessThan(count), () => {
         const hand = select(side.equal(0), select(dice(1).lessThan(0.5), float(-1), float(1)), side)
         const flow = along
@@ -105,7 +109,7 @@ export function particles(renderer, scene) {
           .add(flow.mul(span.mul(birth)))
         p.assign(vec4(from, 0))
         v.assign(vec4(flow, pick(range.life, 7)))
-        k.assign(vec4(kind, pick(range.size, 8), dice(9), 0))
+        k.assign(vec4(kind, pick(range.size, 8).mul(body.mul(0.08).add(0.92)), dice(9), body))
         fresh.assign(1)
       })
     })
@@ -124,6 +128,14 @@ export function particles(renderer, scene) {
         next.addAssign(normal.mul(height.negate().add(0.008)))
         flow.subAssign(normal.mul(dot(flow, normal).mul(1.42)))
         age.assign(select(water, v.w, age.add(0.05)))
+      })
+      // Dust does not go through a wall but up along it.
+      const aside = dot(next.sub(ground), across)
+      const past = aside.sub(aside.clamp(walls.x.negate(), walls.y))
+      If(dust.and(past.notEqual(0)), () => {
+        const speed = dot(flow, across)
+        next.subAssign(across.mul(past))
+        flow.assign(flow.sub(across.mul(speed)).add(vec3(0, 0.35, 0).mul(abs(speed))))
       })
       p.assign(vec4(next, age))
       v.assign(vec4(flow, v.w))
@@ -193,7 +205,8 @@ export function particles(renderer, scene) {
 
     const kind = varying(k.x),
       old = varying(age),
-      chance = varying(k.z)
+      chance = varying(k.z),
+      body = varying(k.w)
     const near = varying(smoothstep(0.2, 0.9, length(cameraPosition.sub(p.xyz))))
     const d = capsule(slim)
     const soft = smoothstep(0, 1, d).oneMinus()
@@ -210,14 +223,18 @@ export function particles(renderer, scene) {
     const cover = select(
       wet,
       mix(sharp.mul(0.8), soft.mul(soft).mul(0.13), veil).mul(smoothstep(0.1, 0.9, fade)),
-      select(dusty, pow(soft, 1.4).mul(pow(fade, 1.3)).mul(0.13), select(flaky, sharp.mul(0.95).mul(smoothstep(0, 0.4, fade)), float(0))),
+      select(dusty, pow(soft, 1.4).mul(pow(fade, 1.3)).mul(0.13).mul(body), select(flaky, sharp.mul(0.95).mul(smoothstep(0, 0.4, fade)), float(0))),
     ).mul(near)
+    // Thick dust is sandy and no grain like the other. It is dark, because it has no light of its
+    // own: in the shade of a house anything brighter shines.
+    const thick = body.sub(1).mul(1.5)
+    const sand = mix(vec3(air), vec3(1, 0.87, 0.7), 0.3).mul(vec3(0.31, 0.265, 0.206)).mul(chance.mul(0.5).add(0.72))
     // Crumbs keep some of the light that treats carry, or the night would swallow them.
     const crumb = select(chance.lessThan(0.34), bits[0], select(chance.lessThan(0.67), bits[1], bits[2]))
     const tint = select(
       wet,
       vec3(air).mul(lit.mul(veil.oneMinus()).mul(0.5).add(0.8)),
-      select(flaky, mix(vec3(air), vec3(1), 0.3).mul(crumb), vec3(air).mul(vec3(0.64, 0.56, 0.47))),
+      select(flaky, mix(vec3(air), vec3(1), 0.3).mul(crumb), mix(vec3(air).mul(vec3(0.64, 0.56, 0.47)), sand, thick)),
     )
     const ember = mix(vec3(1, 0.6, 0.2), vec3(1, 0.22, 0.03), old).mul(spark).mul(2.4).mul(near)
     const sparkle = lit.mul(step(0.9, fract(chance.mul(37)))).mul(sharp).mul(sunny).mul(veil.oneMinus())
@@ -348,7 +365,6 @@ export function particles(renderer, scene) {
     const taken = race.course.natas[eaten] ?? race.course.natas[0]
     const bite = point(taken.s, taken.x)
     bite[1] = taken.y
-    const puff = point(r.s + frontWheel + 0.5, r.x, 0.05)
     along.value.fromArray(next).sub(ahead.fromArray(foot)).normalize()
     across.value.set(Math.cos(a), 0, Math.sin(a))
     normal.value.crossVectors(across.value, along.value)
@@ -356,15 +372,24 @@ export function particles(renderer, scene) {
     span.value = elapsed
     stride.value = race.failure ? 0 : r.v * elapsed
     seed.value = ++frames * 40503
-    const side = r.strikeSide || r.wallSide || 1
+    // At a wall it is the hand on that side, after a hit the one that was hit.
+    const side = (r.clearance < 0.01 && r.wallSide) || r.strikeSide || r.wallSide || 1
+    // Dust comes from under a landing or out of the stairs to both sides, but a tyre that slides
+    // wide in a bend throws it thick and to the outside.
+    const slide = clamp(2 * r.wide - 0.5, 0, 1),
+      out = -Math.sign(race.course.curve(r.s)) * slide
+    const puff = point(r.s + frontWheel + 0.5, r.x + 0.2 * out, 0.05)
+    const { w } = route(r.s)
+    walls.value.set(Math.max(0.1, w + r.x - 0.25), Math.max(0.1, w - r.x - 0.25))
     const grip = point(r.s + 0.5, r.x + side * halfBar, 0.98 + (r.y - route(r.s).y))
-    for (const [kind, { start, count, origin, pace, power, side: lean }] of slots.entries()) {
+    for (const [kind, { start, count, origin, pace, power, side: lean, body }] of slots.entries()) {
       start.value = bursts[kind].start
       count.value = bursts[kind].count
       origin.value.fromArray([foot, grip, puff, bite][kind])
       pace.value = r.v
-      power.value = kind === SPARK ? 1 : 0.55 + 0.45 * Math.min(r.v / 16, 1.4)
-      lean.value = kind === SPARK ? -side : 0
+      power.value = kind === SPARK ? 1 : (0.55 + 0.45 * Math.min(r.v / 16, 1.4)) * (kind === DUST ? 1 + 0.4 * slide : 1)
+      lean.value = kind === SPARK ? -side : kind === DUST ? Math.sign(out) : 0
+      body.value = kind === DUST ? 1 + 0.6 * slide : 1
     }
     renderer.compute(move)
   }

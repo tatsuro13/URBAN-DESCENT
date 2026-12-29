@@ -1,5 +1,6 @@
 import { kyoto } from './courses/kyoto.js'
 import { Descent } from './descent.js'
+import { rider } from './rider.js'
 import { clamp, noise, profile, smooth } from './utils.js'
 
 const { route, point, finishLine, jumps, gapAt, curve } = kyoto
@@ -588,11 +589,10 @@ export function ground(x, z) {
 // that nothing hangs or leans into the way.
 const flights = new Map()
 {
+  const steady = rider(kyoto)
   const go = (race, on) => {
     for (let i = 0; i < 40000 && !race.failure && !race.player.finish && on(race.player); i++) {
-      const { s, v, x } = race.player
-      const tight = clamp((1.42 - route(s).w) / 0.83, 0, 1)
-      race.tick(1 / 120, { pedal: true, drag: (0.155 * curve(s + 1.5) * v - 0.52 * x) / (1 - 0.65 * tight) })
+      race.tick(1 / 120, steady(race.player))
     }
   }
   const pace = []

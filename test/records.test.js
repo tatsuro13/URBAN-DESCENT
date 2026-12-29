@@ -6,20 +6,24 @@ const porto = { id: 'porto', sections: [{}, {}, {}] }
 const douro = { id: 'douro', sections: [{}, {}] }
 const run = (state) => ({ time: 100, splits: [10, 20], sections: [], basket: null, ...state })
 
-test('times recorded before the second course remain the best for Porto', () => {
-  const settings = { portoRiverAssist: 131.2, portoRiverAssistSplits: [5], portoRiverManual: 125 }
-  assert.equal(bestOf(settings, porto, { assist: true }).time, 131.2)
-  assert.deepEqual(bestOf(settings, porto, { assist: true }).splits, [5])
-  assert.equal(bestOf(settings, porto, { assist: false }).time, 125)
-  assert.equal(bestOf(settings, douro, { assist: true }).time, undefined)
+test('rides from before bends had to be steered stay saved, but nobody has to beat them', () => {
+  const old = { portoRiverAssist: 121.2, portoRiverAssistTiles: [true, true, true], douroManualNatas: {} }
+  const settings = { ...old }
+  assert.deepEqual(bestOf(settings, porto, { assist: true }), bestOf({}, porto, { assist: true }))
+  assert.equal(bestOf(settings, porto, { assist: true }).time, undefined)
+  assert.equal(bestOf(settings, douro, { assist: false, natas: true }).basket, undefined)
+  assert.equal(saveRun(settings, porto, { assist: true }, run({ time: 131 })), true)
+  assert.equal(saveRun(settings, douro, { assist: true }, run({ time: 140 })), true)
+  assert.equal(bestOf(settings, porto, { assist: true }).time, 131)
+  for (const [key, value] of Object.entries(old)) assert.equal(settings[key], value)
 })
 
 test('a faster time replaces the record of its own course and assist setting only', () => {
-  const settings = { portoRiverAssist: 120 }
+  const settings = { portoAssist2: 120 }
   assert.equal(saveRun(settings, porto, { assist: true }, run({ time: 121 })), false)
   assert.equal(saveRun(settings, porto, { assist: true }, run({ time: 119 })), true)
   assert.equal(saveRun(settings, douro, { assist: true }, run({ time: 200 })), true)
-  assert.equal(settings.portoRiverAssist, 119)
+  assert.equal(settings.portoAssist2, 119)
   assert.equal(bestOf(settings, douro, { assist: true }).time, 200)
   assert.equal(bestOf(settings, porto, { assist: false }).time, undefined)
 })

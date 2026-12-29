@@ -48,7 +48,7 @@ test('at the finish stands what there is to beat', () => {
 
 test('the sign of a bend turns as far as the bend and stays on its grid', () => {
   const points = (sign) => [...sign.matchAll(/(-?[\d.]+) (-?[\d.]+)(?=[MLA]|$)/g)].map((m) => [+m[1], +m[2]])
-  for (const delta of [36, 45, 60, 90, 120, 180, -90]) {
+  for (const delta of [22, 45, 60, 90, 120, 180, -90]) {
     for (const [x, y] of points(bendSign(delta))) {
       assert.ok(x > 0 && x < 24 && y > 0 && y < 24, `${delta}: ${x} ${y}`)
     }
@@ -59,6 +59,8 @@ test('the sign of a bend turns as far as the bend and stays on its grid', () => 
     const [, , out, tip] = points(bendSign(delta))
     return (Math.atan2(tip[0] - out[0], out[1] - tip[1]) * 180) / Math.PI
   }
+  // One can see to which side a gentle one goes.
+  assert.equal(bendSign(25), bendSign(45))
   assert.ok(Math.abs(heading(45) - 45) < 2)
   assert.ok(Math.abs(heading(110) - 110) < 2)
 })

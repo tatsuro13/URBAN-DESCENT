@@ -1,7 +1,7 @@
-// Best results per course, assist setting and mode, inside the saved settings.
-// Porto keeps the key it had before there was a second course.
-const keyOf = ({ id }, { assist, natas }) =>
-  (id === 'porto' ? 'portoRiver' : id) + (assist ? 'Assist' : 'Manual') + (natas ? 'Natas' : '')
+// Best results per course, assist setting and mode, inside the saved settings. Keys without
+// the 2 hold rides from the time when a bike found its way round a bend alone. They stay
+// where they are, but nobody has to beat them.
+const keyOf = ({ id }, { assist, natas }) => id + (assist ? 'Assist' : 'Manual') + (natas ? 'Natas' : '') + '2'
 
 export function bestOf(settings, course, mode) {
   const key = keyOf(course, mode)

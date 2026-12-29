@@ -1,22 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Descent } from '../src/descent.js'
+import { Descent, grip } from '../src/descent.js'
 import { halfBar } from '../src/course.js'
+import { kyoto } from '../src/courses/kyoto.js'
 import { porto } from '../src/courses/porto.js'
+import { rider } from '../src/rider.js'
 
 const { route, gates, jumps, curve, finishLine, gapAt, drop, stair, wood, puddles } = porto
 
 const dt = 1 / 120
-// Use steering and braking inputs only. No waypoint teleportation.
-const line = (r, manual = false) => {
-  const tight = Math.max(0, Math.min(1, (1.42 - route(r.s).w) / 0.83))
-  const bend = curve(r.s + 1.5)
-  return {
-    pedal: true,
-    drag: ((manual ? 0.31 : 0.155) * bend * r.v - 0.52 * r.x) / (1 - 0.65 * tight),
-    brake: manual && r.v > Math.sqrt(21 / (Math.abs(curve(r.s + 7)) + 0.001) + 100),
-  }
-}
+// Uses the bars, the pedals and the brake only. Nobody is moved by hand.
+const line = rider(porto)
 const run = (race, control = line, until = finishLine) => {
   for (let i = 0; i < 120 * 240 && race.player.s < until && !race.failure && !race.player.finish; i++) {
     race.tick(dt, control(race.player))
@@ -55,7 +49,6 @@ test('steering follows a clean line through the alleys and records the finish on
   assert.equal(race.jumps, jumps.length)
   assert.equal(race.splits.length, gates.length)
   assert.equal(events.filter((e) => e === 'land').length, jumps.length)
-  assert.ok(events.includes('pass'))
   assert.equal(events.includes('bump'), false)
   assert.ok(race.maxSpeed * 3.6 > 100)
   assert.ok(race.splits.every((t, i) => t > (race.splits[i - 1] || 0) && t < race.time))
@@ -67,7 +60,7 @@ test('steering follows a clean line through the alleys and records the finish on
 
 test('undershooting a jump freezes the clock, recovery costs exactly 3 seconds and preserves split times', () => {
   const race = new Descent()
-  run(race, (r) => ({ pedal: true, brake: r.s > 98 && r.s < 105 }))
+  run(race, (r) => ({ ...line(r), brake: r.s > 98 && r.s < 105 }))
   assert.equal(race.failure, '飛距離不足')
   assert.ok(race.player.s > jumps[0].lip && race.player.s < jumps[0].lip + jumps[0].gap + 0.2)
   const time = race.time
@@ -100,11 +93,12 @@ test('every Porto gate gives enough approach speed to clear the following gaps',
 
 test('carrying too much speed into a bend and stalling on a ramp both allow a restart', () => {
   const race = new Descent(undefined, false)
-  run(race, () => ({ pedal: true }))
-  assert.equal(race.failure, '壁に衝突')
+  run(race, line)
+  assert.equal(race.failure, 'スピードの出しすぎ')
   race.recover()
-  assert.equal(race.player.s, 0)
-  race.assist = true
+  assert.equal(race.player.s, gates[race.splits.length - 1] ?? 0)
+  Object.assign(race, { assist: true, splits: [] })
+  race.restartAt(0)
   run(race, undefined, 100)
   for (let i = 0; i < 200 && race.player.v > 0; i++) race.tick(dt, { brake: true })
   assert.equal(race.player.v, 0)
@@ -113,12 +107,83 @@ test('carrying too much speed into a bend and stalling on a ramp both allow a re
   assert.equal(race.failure, '飛距離不足')
 })
 
-test('manual steering avoids a high-speed impact and completes the course', () => {
-  const straight = new Descent(undefined, false)
-  run(straight, () => ({ pedal: true }))
-  assert.equal(straight.failure, '壁に衝突')
+// Into the bend of 73 degrees behind a gate, at the speed that a clean ride has there. What
+// the rider does with the bars is up to `hands`, from the seconds since the bend began.
+const bend = porto.turns.find(([, , heading], i) => Math.abs(heading - porto.turns[i - 1]?.[2]) > 60 && i > 4)
+const into = (hands, { assist = true, speed = 1 } = {}) => {
+  const seen = { bumps: 0, far: 0 }
+  const race = new Descent((name) => (seen.bumps += name === 'bump'), assist)
+  const [start, end] = bend,
+    side = Math.sign(curve((start + end) / 2)),
+    ride = new Descent()
+  run(ride, line, start - 1)
+  race.restartAt(start - 1)
+  race.player.v = ride.player.v * speed
+  let since = 0
+  while (!race.failure && race.player.s < end) {
+    race.tick(dt, { pedal: true, drag: side * hands(since, race.player, seen) })
+    if (race.player.s > start) since += dt
+    if (Math.abs(race.player.x) > Math.abs(seen.far)) seen.far = race.player.x
+  }
+  return { race, ...seen, inside: seen.far * side > 0 }
+}
+
+test('a bend has to be steered: loose hands run into its outer wall, a full lock cuts inside', () => {
+  for (const assist of [true, false]) {
+    const loose = into(() => 0, { assist })
+    assert.equal(loose.race.failure, 'カーブの外側に衝突')
+    assert.equal(loose.inside, false)
+    // The wrong way is no better than nothing.
+    assert.equal(into(() => -1, { assist }).race.failure, 'カーブの外側に衝突')
+  }
+  const ridden = into((_, r) => Math.abs(curve(r.s + 0.1 * r.v)) * (r.v ** 2 / grip))
+  assert.deepEqual([ridden.race.failure, ridden.bumps], ['', 0])
+})
+
+test('the first touch of the outer wall is a warning, and only whoever sleeps on crashes', () => {
+  // Slow enough that the wall alone does not end the ride.
+  const slow = { speed: 0.8 }
+  const asleep = into(() => 0, slow)
+  assert.deepEqual([asleep.race.failure, asleep.bumps], ['カーブの外側に衝突', 1])
+  // Time to see it and to press a key.
+  let woken = null
+  const awake = into((since, r, { bumps }) => {
+    if (bumps) woken ??= since + 0.4
+    return woken !== null && since > woken ? 1 : 0
+  }, slow)
+  assert.equal(awake.race.failure, '')
+  assert.ok(awake.bumps >= 1)
+})
+
+test('the help brakes and softens a hand that turns too far, but turns the bars for nobody', () => {
+  const swerve = (assist, drag) => {
+    const race = new Descent(undefined, assist, 0)
+    race.restartAt(2)
+    race.player.v = 6
+    for (let i = 0; i < 24; i++) race.tick(dt, { drag })
+    return race.player.x
+  }
+  assert.ok(swerve(true, 1) > 0 && swerve(true, 1) < 0.7 * swerve(false, 1))
+  assert.equal(swerve(true, 0), swerve(false, 0))
+})
+
+test('close to a wall counts as close, and turned into it on a straight is a crash of its own', () => {
+  const passed = []
+  const near = new Descent((name) => passed.push(name))
+  run(near, rider(porto, { aim: () => 9 }), 400)
+  assert.ok(passed.includes('pass') && near.closeCalls > 0)
+  let straight = 200
+  while ([0, 5, 10, 15, 20, 25].some((d) => Math.abs(curve(straight + d)) > 1e-3 || gapAt(straight + d))) straight++
   const race = new Descent(undefined, false)
-  run(race, (r) => line(r, true))
+  race.restartAt(straight)
+  race.player.v = 25
+  run(race, () => ({ pedal: true, right: true }), straight + 25)
+  assert.equal(race.failure, 'ハンドルの切りすぎ')
+})
+
+test('without help a rider who steers and brakes completes the course', () => {
+  const race = new Descent(undefined, false)
+  run(race, rider(porto, { assist: false }))
   assert.equal(race.player.s, finishLine)
   assert.equal(race.falls, 0)
   assert.equal(race.jumps, jumps.length)
@@ -196,7 +261,7 @@ test('ballistic jumps use ramp speed, rebound on landing and settle promptly', (
   assert.equal(race.player.s, finishLine)
 })
 
-test('late steering produces a sided impact, speed loss and a limited rate of repeated hits', () => {
+test('a key held down all the way produces sided impacts, speed loss and a limited rate of repeated hits', () => {
   let last = -1,
     contacts = 0
   const race = new Descent((action, side) => {
@@ -209,13 +274,13 @@ test('late steering produces a sided impact, speed loss and a limited rate of re
     assert.ok(p.angle * side < 0)
     assert.ok(p.v < before)
     last = race.time
-  })
+  }, true, 0, { course: kyoto })
   let before = 0
-  for (let n = 0; n < 1200 && race.player.s < 74; n++) {
+  for (let n = 0; n < 1200 && race.player.s < 60; n++) {
     before = race.player.v
-    race.tick(dt, { pedal: true, right: race.player.s > 16 })
+    race.tick(dt, { pedal: true, left: race.player.s > 16 })
   }
-  assert.ok(contacts > 0)
+  assert.ok(contacts > 1)
   assert.equal(race.failure, '')
 })
 
@@ -229,7 +294,7 @@ test('practice uses real gate indices and recovery never returns to an earlier s
     race.fail('復帰')
     race.recover()
     assert.equal(race.player.s, gate)
-    run(race, () => ({ pedal: true }))
+    run(race)
     assert.equal(race.player.s, finishLine)
     assert.equal(race.splits.length, gates.length - race.firstGate)
     assert.ok(race.longestAir > 4 && race.longestAir < 4.4)
@@ -258,7 +323,9 @@ test('each puddle on the line splashes once and leaves the clock alone', () => {
   run(race)
   assert.ok(hits.length > 25 && hits.length <= puddles.length)
   assert.ok(hits.every((s, i) => i === 0 || s - hits[i - 1] > 2))
-  assert.equal(race.time.toFixed(3), '130.353')
+  const dry = new Descent(undefined, true, 0, { course: { ...porto, puddles: [] } })
+  run(dry)
+  assert.equal(race.time, dry.time)
 })
 
 test('only a tyre on the ground and on the water splashes, then dries off', () => {

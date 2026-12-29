@@ -237,7 +237,10 @@ export class Sound {
     set(this.crowd.filter.frequency, this.cheering ? 1150 : 790 + swell * 980)
     set(this.wheel.level, wheels * 0.72)
     set(this.wheel.filter.frequency, 66 + speed * 215)
-    set(this.skid.level, brake ? wheels * 0.31 : 0)
+    // Under the brake the tyre hisses. Where the bike runs wide in a bend it scrapes.
+    const scrape = r ? Math.min(1, Math.max(0, 2 * r.wide - 0.5)) : 0
+    set(this.skid.level, wheels * Math.max(brake ? 0.31 : 0, 0.46 * scrape))
+    set(this.skid.filter.frequency, 2100 - 1050 * scrape)
     set(this.chain.playbackRate, 0.4 + speed * 4)
     set(this.ratchet.level, r?.pedal ? 0.035 * wheels : 0.28 * wheels)
     set(this.stairs.playbackRate, Math.max(0.48, (r?.v || 0) / 10))

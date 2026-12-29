@@ -317,6 +317,18 @@ export function screens({ settings, act }) {
   const advice = {
     飛距離不足: '手前から加速してジャンプ台へ',
     着地コースを外れました: '踏み切る前にハンドルを正面へ',
+    カーブの外側に衝突: '早めにカーブの方へハンドルを',
+    ハンドルの切りすぎ: 'ハンドルは早めに戻そう',
+  }
+  // All the keys until the ride is on. Whoever falls in a bend with the bars straight sees
+  // once more what turns them, until they turn.
+  let hint = '',
+    straight = false
+  function teach(next) {
+    if (next === hint) return
+    hint = next
+    $('hints').hidden = !next
+    game.classList.toggle('straight', next === 'bars')
   }
   hitArt.onanimationend = () => hitArt.classList.remove('pop')
 
@@ -427,7 +439,7 @@ export function screens({ settings, act }) {
         race.course.scene + (race.basket ? treatOf(race.course).name + 'を集めながら走ります。' : '最速タイムを目指します。'),
       )
       $('mode').hidden = !from
-      $('hints').hidden = false
+      teach('keys')
       $('split').hidden = true
       $('status').textContent = ''
       $('ride').classList.remove('judged')
@@ -444,7 +456,7 @@ export function screens({ settings, act }) {
         const won = golden(sections.map((section) => section?.hit))
         line.go({ rider: [u], lit: [now.from / course.finishLine, u], won })
       }
-      if (!waiting && time > 0.5 && !$('hints').hidden) $('hints').hidden = true
+      if (hint === 'bars' ? Math.abs(player.steer) > 0.3 : !waiting && time > 0.5) teach('')
       $('vignette').classList.toggle('hit', hit)
       if (splitUntil && time >= splitUntil) {
         splitUntil = 0
@@ -482,8 +494,14 @@ export function screens({ settings, act }) {
         $('status').textContent = ''
         hush()
       }
-      if (kind === 'fall') notice([value, '+3 秒'], 0)
-      if (kind === 'back') notice([advice[value] ?? 'カーブの手前で減速しよう'], 1.8)
+      if (kind === 'fall') {
+        straight = value === 'カーブの外側に衝突' && Math.abs(now.race.player.steer) < 0.1
+        notice([value, '+3 秒'], 0)
+      }
+      if (kind === 'back') {
+        teach(straight ? 'bars' : '')
+        notice([advice[value] ?? 'カーブの手前で減速しよう'], 1.8)
+      }
       if (kind === 'shake') notice(['カメラの揺れ', value ? 'オン' : 'オフ'])
     },
     strike(side, strength, hard) {

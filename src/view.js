@@ -167,7 +167,7 @@ export async function createView(renderer) {
   // Puts everything in its place for one picture. Returns the light for the optics.
   // `all` puts the bars and a number there as well, which otherwise come on the way to the line.
   const arrange = (race, options, w, h, dt, all = false) => {
-    const { point, route, curve } = race.course
+    const { point, route } = race.course
     const r = race.player,
       s = r.s,
       p = route(s)
@@ -181,9 +181,9 @@ export async function createView(renderer) {
     const { tunnel, dusk, shade } = light
     const pedal = r.pedal ? Math.cos(10.7 * race.time) * 0.009 : 0
     const grit = Math.sin(s * 2.91) * 0.38 + Math.sin(s * 4.87) * 0.23 + Math.sin(s * 1.27) * 0.39
-    const buzz = r.flight
-      ? 0
-      : (r.stairs ? 0.019 : 0.005) * Math.min(r.v / 10, 1) * (grit + 0.65 * Math.sin(6 * Math.PI * s))
+    // A tyre that slides wide in a bend chatters across the ground, nearly as on stairs.
+    const rough = r.stairs ? 0.019 : 0.005 + 0.011 * clamp(2 * r.wide - 0.5, 0, 1)
+    const buzz = r.flight ? 0 : rough * Math.min(r.v / 10, 1) * (grit + 0.65 * Math.sin(6 * Math.PI * s))
     const kick = r.kick * r.strikeSide * shake
     const skyline = route(s + 3.2 + r.rush * 2.8).a
     const yaw = p.a + r.angle * 0.47 + (skyline - p.a) * 0.5 - kick * 0.06
@@ -237,7 +237,7 @@ export async function createView(renderer) {
     lamp.position.fromArray(point(s + 0.42, r.x, 1.03))
     lamp.target.position.fromArray(point(s + 6.5, r.x * 0.42 + r.steer * 0.6, 0.08))
     stage.update(camera, s, light, clock, options)
-    const steer = clamp(0.155 * r.steer + curve(s) * 1.05 - 0.19 * kick, -0.32, 0.32)
+    const steer = clamp(0.28 * r.steer + r.arc * 1.05 - 0.19 * kick, -0.36, 0.36)
     handlebars.update(r, camera.aspect, shake, steer, buzz + pedal, rider, light, yaw)
     // The bars rise into the picture as the camera comes down to the rider.
     handlebars.scene.visible = all || approach > 0.4
